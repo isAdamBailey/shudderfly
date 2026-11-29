@@ -38,6 +38,12 @@ class AiVoiceService
      */
     public const MAX_CHARACTERS = 2000;
 
+    /**
+     * Text is only spoken if it matches: a letter, digit or symbol, not just
+     * punctuation. aiVoice.js speakablePhrase() keeps the same rule.
+     */
+    public const SPEAKABLE = '/[\p{L}\p{N}\p{S}]/u';
+
     // The only speed clips are made at. It stays in the hash, formatted as
     // when speed was a parameter, so clips stored before then keep their
     // hashes: the table holds no text to hash them again from.
@@ -95,14 +101,14 @@ class AiVoiceService
      * so prune keeps it, and a new one may only use the ahead-of-time share
      * of today's budget, leaving the rest for live plays.
      *
-     * @throws \InvalidArgumentException when $text is empty or too long once normalized
+     * @throws \InvalidArgumentException when $text, once normalized, has nothing to say or is too long
      * @throws AiVoiceBudgetExceeded
      * @throws AiVoiceUnavailable
      */
     public function clipFor(string $text, string $locale, ?string $voice, bool $ahead = false): AiVoiceClip
     {
         $key = self::keyFor($text, $locale, $voice)
-            ?? throw new \InvalidArgumentException('AI voice text must be 1-'.self::MAX_CHARACTERS.' characters');
+            ?? throw new \InvalidArgumentException('AI voice text must have a letter, digit or symbol and at most '.self::MAX_CHARACTERS.' characters');
         ['text' => $text, 'voice' => $voice, 'hash' => $hash] = $key;
         $model = (string) config('services.ai_voice.model');
 
@@ -170,7 +176,7 @@ class AiVoiceService
     /**
      * What clipFor() would speak and store for these arguments: the
      * normalized text, the allowed voice and the cache hash. Null when the
-     * text is empty or too long to make a clip of.
+     * text has nothing to say or is too long to make a clip of.
      *
      * @return array{text: string, voice: string, hash: string}|null
      */
@@ -204,7 +210,8 @@ class AiVoiceService
      */
     public static function fits(string $text): bool
     {
-        return $text !== '' && mb_strlen($text) <= self::MAX_CHARACTERS;
+        return preg_match(self::SPEAKABLE, $text) === 1
+            && mb_strlen($text) <= self::MAX_CHARACTERS;
     }
 
     private function findClip(string $hash, bool $ahead): ?AiVoiceClip
@@ -393,7 +400,7 @@ class AiVoiceService
             throw new AiVoiceUnavailable("AI voice provider returned {$response->status()}");
         }
 
-        $audio = $this->extractAudio($response);
+        $audio = self::extractAudio($response);
 
         if ($audio === '') {
             Log::error('AI voice provider returned no audio', [
@@ -445,7 +452,7 @@ class AiVoiceService
      * native one wraps them in JSON as base64, sometimes as a data URL.
      * Accept both so switching endpoints is only a config change.
      */
-    private function extractAudio(Response $response): string
+    public static function extractAudio(Response $response): string
     {
         if (! str_contains((string) $response->header('Content-Type'), 'json')) {
             return $response->body();

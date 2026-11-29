@@ -165,8 +165,9 @@ describe("aiVoice", () => {
         expect(axios.post).toHaveBeenCalledTimes(2);
     });
 
-    it("does not request text that is empty or too long", async () => {
+    it("does not request text that is empty, punctuation only or too long", async () => {
         expect(await playAiVoice(" @ ", { locale: "en" })).toBe(false);
+        expect(await playAiVoice("... — !!!", { locale: "en" })).toBe(false);
         expect(
             await playAiVoice("a".repeat(AI_VOICE_MAX_CHARACTERS + 1), {
                 locale: "en",

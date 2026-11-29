@@ -98,6 +98,29 @@ return [
         'seasonal_voices' => [
             'christmas' => ['en' => 'am_santa', 'es' => 'em_santa'],
         ],
+        // The Woman, the Man and Santa cloned on DeepInfra for the one
+        // expressive model (issue #234, docs/adr/0001-one-cloned-voice-model.md).
+        // Only the ai-voice:references, ai-voice:clone and ai-voice:audition
+        // commands use them so far; nobody hears them on the site yet.
+        'cloned' => [
+            'model' => 'ResembleAI/chatterbox-multilingual',
+            'base_url' => 'https://api.deepinfra.com/v1',
+            // Where the committed reference recordings live, one per voice.
+            'references' => resource_path('ai-voice/voices'),
+            // Printed by ai-voice:clone.
+            'voices' => [
+                'woman' => env('AI_VOICE_WOMAN'),
+                'man' => env('AI_VOICE_MAN'),
+                'santa' => env('AI_VOICE_SANTA'),
+            ],
+            // One set for the whole site, tuned with ai-voice:audition.
+            'rendition' => [
+                'exaggeration' => 0.5,
+                'cfg' => 0.5,
+                'temperature' => 0.8,
+                'seed' => 1234,
+            ],
+        ],
     ],
 
     'tmdb' => [

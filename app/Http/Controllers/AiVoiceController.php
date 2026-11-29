@@ -38,7 +38,8 @@ class AiVoiceController extends Controller
         abort_unless(AiVoice::enabled(), 404);
 
         // Validate the words that will actually be spoken, so text that is
-        // only "@"s and whitespace fails `required` like an empty string.
+        // only "@"s and whitespace fails `required` like an empty string, and
+        // punctuation alone fails like it, as clipFor() would refuse it.
         if (is_string($request->input('text'))) {
             $request->merge(['text' => AiVoiceService::normalize($request->input('text'))]);
         }
@@ -46,7 +47,7 @@ class AiVoiceController extends Controller
         // No speed: clips are made at the default one and the browser applies
         // the listener's rate, so a stray `speed` must not split the cache.
         $validated = $request->validate([
-            'text' => ['required', 'string', 'max:'.AiVoiceService::MAX_CHARACTERS],
+            'text' => ['required', 'string', 'max:'.AiVoiceService::MAX_CHARACTERS, 'regex:'.AiVoiceService::SPEAKABLE],
             'locale' => ['required', Rule::in(SetLocale::SUPPORTED_LOCALES)],
             'voice' => ['nullable', 'string', 'max:64'],
         ]);

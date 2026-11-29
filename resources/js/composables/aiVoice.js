@@ -195,6 +195,8 @@ function speakablePhrase(text) {
     const phrase = normalizeAiVoiceText(text);
 
     return phrase &&
+        // Letters, digits or symbols, as the server's fits() requires.
+        /[\p{L}\p{N}\p{S}]/u.test(phrase) &&
         // Code points, like the server's mb_strlen, not UTF-16 units.
         [...phrase].length <= AI_VOICE_MAX_CHARACTERS &&
         Date.now() >= unavailableUntil
