@@ -38,11 +38,13 @@ class ClonedVoiceClient
 
     /**
      * Uploads the recording at $path as a new voice and returns its voice_id.
+     * The file goes in `files`, as the API requires, not the `audio` its
+     * curl example shows.
      */
     public function addVoice(string $name, string $description, string $path): string
     {
         $id = $this->http()
-            ->attach('audio', file_get_contents($path), basename($path))
+            ->attach('files', file_get_contents($path), basename($path))
             ->post($this->url('voices/add'), ['name' => $name, 'description' => $description])
             ->throw()
             ->json('voice_id');

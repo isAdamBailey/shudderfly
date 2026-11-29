@@ -84,7 +84,7 @@ class AiVoiceAuditionTest extends TestCase
 
         Http::assertSentCount(3);
         Http::assertSent(fn (Request $request) => $request->isMultipart()
-            && collect($request->data())->contains(fn ($part) => $part['name'] === 'audio' && $part['contents'] === 'WAV:santa'));
+            && collect($request->data())->contains(fn ($part) => $part['name'] === 'files' && $part['contents'] === 'WAV:santa'));
     }
 
     public function test_clone_can_upload_another_recording_for_one_voice(): void
@@ -97,7 +97,7 @@ class AiVoiceAuditionTest extends TestCase
             ->assertSuccessful();
 
         Http::assertSent(fn (Request $request) => collect($request->data())
-            ->contains(fn ($part) => $part['name'] === 'audio' && $part['contents'] === 'DESIGNED'));
+            ->contains(fn ($part) => $part['name'] === 'files' && $part['contents'] === 'DESIGNED'));
     }
 
     public function test_clone_refuses_a_voice_with_no_recording(): void
