@@ -6,6 +6,7 @@ use App\Models\SiteSetting;
 use App\Models\User;
 use App\Models\WorldClockSetting;
 use App\Support\AiVoice;
+use App\Support\ClonedVoices;
 use App\Support\WorldClockState;
 use Illuminate\Http\Request;
 use Inertia\Middleware;
@@ -111,9 +112,11 @@ class HandleInertiaRequests extends Middleware
             'theme' => self::getCurrentTheme(),
             'locale' => app()->getLocale(),
             // POST /ai-voice is for signed-in users only, so guests get no
-            // gate and speak with the device voice.
+            // gate and speak with the device voice. The voices anyone may
+            // pick now, and who speaks for anyone who never picked
+            // (resolveAiVoice() in aiVoice.js).
             'aiVoice' => $request->user() && AiVoice::enabled($siteSettings)
-                ? ['voices' => config('services.ai_voice.voices'), 'seasonal' => AiVoice::seasonalVoices()]
+                ? ['voices' => ClonedVoices::available(), 'default' => ClonedVoices::default()]
                 : null,
             'collageMaxPages' => (int) config('collage.max_pages'),
             'voiceClipMaxSeconds' => (int) config('voice_messages.max_seconds'),

@@ -7,9 +7,8 @@ import {
     AI_VOICE_PREFETCH_DELAY_MS,
     AI_VOICE_PREFETCH_TIMEOUT_MS,
     AI_VOICE_MAX_CHARACTERS,
-    AI_VOICE_MAX_REQUEST_TIMEOUT_MS,
-    aiVoiceRequestTimeout,
-    aiVoicesForLocale,
+    AI_VOICE_REQUEST_TIMEOUT_MS,
+    aiVoices,
     AI_VOICE_TIMEOUTS_BEFORE_BACKOFF,
     pauseAiVoice,
     playAiVoice,
@@ -76,19 +75,11 @@ describe("aiVoice", () => {
         expect(axios.post).toHaveBeenCalledWith(
             "ai-voice.speak",
             { text: "Hello there", locale: "es", voice: null },
-            { timeout: aiVoiceRequestTimeout("Hello there") }
+            { timeout: AI_VOICE_REQUEST_TIMEOUT_MS }
         );
         expect(lastAudio.src).toBe(CLIP_URL);
         expect(lastAudio.volume).toBe(0.5);
         expect(onStart).toHaveBeenCalledOnce();
-    });
-
-    it("waits longer for a longer phrase, up to a cap", () => {
-        // A new 165-character clip takes about 2.1 s to generate.
-        expect(aiVoiceRequestTimeout("x".repeat(165))).toBeGreaterThan(2100);
-        expect(aiVoiceRequestTimeout("x".repeat(2000))).toBe(
-            AI_VOICE_MAX_REQUEST_TIMEOUT_MS
-        );
     });
 
     it("keeps the natural pitch when only the rate changes", async () => {
@@ -414,138 +405,89 @@ describe("aiVoice", () => {
     describe("voice choice", () => {
         let defaultPage;
 
+        function withVoices(voices, defaultVoice) {
+            usePage.mockImplementation(() => ({
+                props: { aiVoice: { voices, default: defaultVoice } },
+            }));
+        }
+
         beforeEach(() => {
             localStorage.clear();
             defaultPage = usePage.getMockImplementation();
-            usePage.mockImplementation(() => ({
-                props: {
-                    aiVoice: {
-                        voices: {
-                            en: ["af_heart", "am_puck"],
-                            fr: ["ff_siwis"],
-                        },
-                    },
-                },
-            }));
+            withVoices(["woman", "man"], "woman");
         });
 
         afterEach(() => {
             usePage.mockImplementation(defaultPage);
         });
 
-        it("lists only the voices for the locale", () => {
-            expect(aiVoicesForLocale("en")).toEqual(["af_heart", "am_puck"]);
-            expect(aiVoicesForLocale("fr")).toEqual(["ff_siwis"]);
-            expect(aiVoicesForLocale("es")).toEqual([]);
+        it("lists the voices anyone may pick", () => {
+            expect(aiVoices()).toEqual(["woman", "man"]);
         });
 
-        it("uses the locale's default until a voice is saved for it", () => {
-            expect(resolveAiVoice("en")).toBe("af_heart");
+        it("uses the default until a voice is saved, then that in every language", async () => {
+            respondWith();
+            expect(resolveAiVoice()).toBe("woman");
 
-            saveAiVoice("en", "am_puck");
+            saveAiVoice("man");
+            await playAiVoice("Hi", { locale: "en" });
+            await playAiVoice("Hola", { locale: "es" });
 
-            expect(localStorage.getItem("aiVoice.en")).toBe("am_puck");
-            expect(resolveAiVoice("en")).toBe("am_puck");
-            expect(resolveAiVoice("fr")).toBe("ff_siwis");
+            expect(resolveAiVoice()).toBe("man");
+            expect(axios.post.mock.calls.map(([, body]) => body.voice)).toEqual(
+                ["man", "man"]
+            );
         });
 
-        it("falls back to the default when the saved voice isn't allowed", () => {
-            saveAiVoice("fr", "am_puck");
+        it("clears an old Kokoro pick instead of using it", () => {
+            localStorage.setItem("aiVoice.en", "am_puck");
+            localStorage.setItem("aiVoice.es", "ef_dora");
 
-            expect(resolveAiVoice("fr")).toBe("ff_siwis");
+            expect(resolveAiVoice()).toBe("woman");
+            expect(localStorage.getItem("aiVoice.en")).toBeNull();
+            expect(localStorage.getItem("aiVoice.es")).toBeNull();
         });
 
         it("is null while the AI voice is off", () => {
             usePage.mockImplementation(() => ({ props: { aiVoice: null } }));
 
-            expect(aiVoicesForLocale("en")).toEqual([]);
-            expect(resolveAiVoice("en")).toBeNull();
+            expect(aiVoices()).toEqual([]);
+            expect(resolveAiVoice()).toBeNull();
         });
 
         it("requests the saved voice unless one is passed", async () => {
             respondWith();
-            saveAiVoice("en", "am_puck");
+            saveAiVoice("man");
 
             await playAiVoice("Hi", { locale: "en" });
-            await playAiVoice("Bye", { locale: "en", voice: "af_heart" });
+            await playAiVoice("Bye", { locale: "en", voice: "woman" });
 
             expect(axios.post.mock.calls.map(([, body]) => body.voice)).toEqual(
-                ["am_puck", "af_heart"]
+                ["man", "woman"]
             );
         });
 
-        describe("in a seasonal theme", () => {
-            function withTheme(theme) {
-                usePage.mockImplementation(() => ({
-                    props: {
-                        aiVoice: {
-                            seasonal:
-                                theme === "christmas"
-                                    ? { en: "am_santa", es: "em_santa" }
-                                    : [],
-                            voices: {
-                                en: ["af_heart", "am_puck", "am_santa"],
-                                es: ["ef_dora", "em_santa"],
-                                fr: ["ff_siwis"],
-                            },
-                        },
-                    },
-                }));
-            }
+        it("uses Santa at Christmas until a voice is saved", () => {
+            withVoices(["woman", "man", "santa"], "santa");
 
-            it("uses Santa at Christmas until a voice is saved", () => {
-                withTheme("christmas");
+            expect(resolveAiVoice()).toBe("santa");
 
-                expect(resolveAiVoice("en")).toBe("am_santa");
-                expect(resolveAiVoice("es")).toBe("em_santa");
-                expect(resolveAiVoice("fr")).toBe("ff_siwis");
-            });
+            saveAiVoice("woman");
 
-            it("keeps a saved voice at Christmas", () => {
-                withTheme("christmas");
-                saveAiVoice("en", "af_heart");
+            expect(resolveAiVoice()).toBe("woman");
+        });
 
-                expect(resolveAiVoice("en")).toBe("af_heart");
-            });
+        it("keeps a Santa pick outside Christmas but speaks in the default", () => {
+            withVoices(["woman", "man", "santa"], "santa");
+            saveAiVoice("santa");
+            withVoices(["woman", "man"], "woman");
 
-            it("uses Santa when the saved voice isn't allowed", () => {
-                withTheme("christmas");
-                saveAiVoice("es", "am_puck");
+            expect(resolveAiVoice()).toBe("woman");
+            expect(localStorage.getItem("aiVoice.voice")).toBe("santa");
 
-                expect(resolveAiVoice("es")).toBe("em_santa");
-            });
+            withVoices(["woman", "man", "santa"], "santa");
 
-            it("keeps the default when Santa isn't in the allow-list", () => {
-                usePage.mockImplementation(() => ({
-                    props: {
-                        aiVoice: {
-                            seasonal: { en: "am_santa" },
-                            voices: { en: ["af_heart"] },
-                        },
-                    },
-                }));
-
-                expect(resolveAiVoice("en")).toBe("af_heart");
-            });
-
-            it.each(["", "halloween", "fireworks"])(
-                "uses the default in theme '%s'",
-                (theme) => {
-                    withTheme(theme);
-
-                    expect(resolveAiVoice("en")).toBe("af_heart");
-                    expect(resolveAiVoice("es")).toBe("ef_dora");
-                }
-            );
-
-            it("requests clips in Santa's voice", async () => {
-                withTheme("christmas");
-                respondWith();
-
-                await playAiVoice("Ho ho", { locale: "en" });
-
-                expect(axios.post.mock.calls[0][1].voice).toBe("am_santa");
-            });
+            expect(resolveAiVoice()).toBe("santa");
         });
     });
 
@@ -558,7 +500,7 @@ describe("aiVoice", () => {
             usePage.mockImplementation(() => ({
                 props: {
                     locale: "en",
-                    aiVoice: { voices: { en: ["af_heart", "am_puck"] } },
+                    aiVoice: { voices: ["woman", "man"], default: "woman" },
                 },
             }));
         });
@@ -570,13 +512,13 @@ describe("aiVoice", () => {
 
         it("asks for the clip in the saved voice without playing it", async () => {
             respondWith();
-            saveAiVoice("en", "am_puck");
+            saveAiVoice("man");
 
             expect(await prefetchAiVoice("Hello  @there")).toBe(CLIP_URL);
 
             expect(axios.post).toHaveBeenCalledWith(
                 "ai-voice.prefetch",
-                { text: "Hello there", locale: "en", voice: "am_puck" },
+                { text: "Hello there", locale: "en", voice: "man" },
                 { timeout: AI_VOICE_PREFETCH_TIMEOUT_MS }
             );
             expect(HTMLMediaElement.prototype.play).not.toHaveBeenCalled();

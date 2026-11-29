@@ -24,7 +24,7 @@ const isSpeechSupported =
 // retires it, and so does REPEAT_GUARD_MS, in case an end event never
 // comes: a stuck guard must not silence the line for good. By then an AI
 // clip has started or handed over to the device voice (its request gives
-// up within AI_VOICE_MAX_REQUEST_TIMEOUT_MS).
+// up within AI_VOICE_REQUEST_TIMEOUT_MS).
 let pending = null;
 const REPEAT_GUARD_MS = 15000;
 

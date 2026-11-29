@@ -52,7 +52,7 @@ class AiVoiceWarmingTest extends TestCase
         Page::factory()->create(['content' => '<p>We went to the <b>zoo</b>!</p>']);
 
         $this->assertEqualsCanonicalizing(['en', 'es'], $this->jobsFor('We went to the zoo!')->pluck('locale')->all());
-        $this->assertTrue($this->jobsFor('We went to the zoo!')->every(fn ($job) => $job->voice === null));
+        $this->assertTrue($this->jobsFor('We went to the zoo!')->every(fn ($job) => $job->voice === 'woman'));
     }
 
     public function test_a_new_book_warms_its_title_and_excerpt(): void
@@ -63,7 +63,7 @@ class AiVoiceWarmingTest extends TestCase
         $this->assertCount(1, $this->jobsFor('A dog story'));
     }
 
-    public function test_at_christmas_clips_are_warmed_in_the_seasonal_voice_where_the_locale_has_it(): void
+    public function test_at_christmas_clips_are_warmed_in_santas_voice_in_every_language(): void
     {
         config(['app.force_theme' => 'christmas']);
         User::factory()->create(['locale' => 'es']);
@@ -72,7 +72,7 @@ class AiVoiceWarmingTest extends TestCase
         Page::factory()->create(['content' => '<p>Ho ho ho</p>']);
 
         $this->assertEqualsCanonicalizing(
-            ['en:am_santa', 'es:em_santa', 'fr:'],
+            ['en:santa', 'es:santa', 'fr:santa'],
             $this->jobsFor('Ho ho ho')->map(fn ($job) => "{$job->locale}:{$job->voice}")->all(),
         );
     }
@@ -227,7 +227,7 @@ class AiVoiceWarmingTest extends TestCase
         Http::fake();
         $this->actingAs(User::factory()->create());
         $clip = AiVoiceClip::factory()->create([
-            'hash' => AiVoiceService::hashFor('Bluey', 'af_heart'),
+            'hash' => AiVoiceService::hashFor('Bluey', 'en', 'woman-id'),
             'hits' => 2,
             'last_played_at' => now()->subDays(60),
         ]);

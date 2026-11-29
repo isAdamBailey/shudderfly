@@ -92,7 +92,7 @@ class AiVoicePrewarmTest extends TestCase
         $this->assertContains('speech.emotion_reset', SpokenTranslationKeys::scan(resource_path('js')));
     }
 
-    public function test_ui_phrases_are_queued_in_the_locale_default_voice_and_placeholders_are_skipped(): void
+    public function test_ui_phrases_are_queued_in_the_default_voice_and_placeholders_are_skipped(): void
     {
         Queue::fake();
         $this->artisan('ai-voice:prewarm', ['--source' => ['ui'], '--locale' => ['es']])->assertSuccessful();
@@ -102,7 +102,7 @@ class AiVoicePrewarmTest extends TestCase
 
         $this->assertNotNull($reset);
         $this->assertSame('es', $reset->locale);
-        $this->assertSame('ef_dora', $reset->voice);
+        $this->assertSame('woman', $reset->voice);
         $this->assertTrue($jobs->every(fn ($job) => ! preg_match('/:[A-Za-z]/', $job->text)));
     }
 
@@ -114,36 +114,76 @@ class AiVoicePrewarmTest extends TestCase
         $sample = __('messages.speech.voice_sample', [], 'es');
 
         $this->assertEqualsCanonicalizing(
-            config('services.ai_voice.voices.es'),
+            ['woman', 'man'],
             $this->queuedJobs()->where('text', $sample)->pluck('voice')->all(),
         );
     }
 
-    public function test_the_voice_option_is_used_and_falls_back_where_the_locale_lacks_it(): void
+    public function test_at_christmas_the_voice_sample_is_queued_in_santas_voice_too(): void
+    {
+        Queue::fake();
+        config(['app.force_theme' => 'christmas']);
+        $this->artisan('ai-voice:prewarm', ['--source' => ['ui'], '--locale' => ['fr']])->assertSuccessful();
+
+        $sample = __('messages.speech.voice_sample', [], 'fr');
+
+        $this->assertEqualsCanonicalizing(
+            ['santa', 'woman', 'man'],
+            $this->queuedJobs()->where('text', $sample)->pluck('voice')->all(),
+        );
+    }
+
+    public function test_the_voice_option_is_used_in_every_language(): void
     {
         Queue::fake();
         $this->book('Bluey');
 
-        $this->artisan('ai-voice:prewarm', ['--source' => ['books'], '--locale' => ['en', 'fr'], '--voice' => 'am_puck'])
+        $this->artisan('ai-voice:prewarm', ['--source' => ['books'], '--locale' => ['en', 'fr'], '--voice' => 'man'])
             ->assertSuccessful();
 
         $this->assertEqualsCanonicalizing(
-            ['en:am_puck', 'fr:ff_siwis'],
+            ['en:man', 'fr:man'],
             $this->queuedJobs()->map(fn ($job) => "{$job->locale}:{$job->voice}")->all(),
         );
     }
 
-    public function test_at_christmas_clips_are_queued_in_the_seasonal_voice_where_the_locale_has_it(): void
+    public function test_an_unknown_voice_option_is_refused(): void
+    {
+        Queue::fake();
+
+        $this->artisan('ai-voice:prewarm', ['--source' => ['books'], '--voice' => 'am_puck'])
+            ->expectsOutputToContain('Unknown --voice: am_puck')
+            ->assertFailed();
+
+        Queue::assertNothingPushed();
+    }
+
+    public function test_santa_is_only_warmed_during_christmas(): void
+    {
+        Queue::fake();
+        $this->book('Bluey');
+
+        $this->artisan('ai-voice:prewarm', ['--source' => ['books'], '--voice' => 'santa'])
+            ->expectsOutputToContain('Unknown --voice: santa')
+            ->assertFailed();
+
+        config(['app.force_theme' => 'christmas']);
+        $this->artisan('ai-voice:prewarm', ['--source' => ['books'], '--voice' => 'santa'])->assertSuccessful();
+
+        $this->assertSame(['santa'], $this->queuedJobs()->pluck('voice')->all());
+    }
+
+    public function test_at_christmas_clips_are_queued_in_santas_voice_in_every_language(): void
     {
         Queue::fake();
         config(['app.force_theme' => 'christmas']);
         $this->book('Bluey');
 
-        $this->artisan('ai-voice:prewarm', ['--source' => ['books'], '--locale' => ['en', 'fr']])
+        $this->artisan('ai-voice:prewarm', ['--source' => ['books'], '--locale' => ['en', 'es', 'fr']])
             ->assertSuccessful();
 
         $this->assertEqualsCanonicalizing(
-            ['en:am_santa', 'fr:ff_siwis'],
+            ['en:santa', 'es:santa', 'fr:santa'],
             $this->queuedJobs()->map(fn ($job) => "{$job->locale}:{$job->voice}")->all(),
         );
     }
@@ -207,7 +247,7 @@ class AiVoicePrewarmTest extends TestCase
         $this->book('Bluey');
         $this->book('Bluey');
         $this->book('Bingo');
-        AiVoiceClip::factory()->create(['hash' => AiVoiceService::hashFor('Bingo', 'af_heart')]);
+        AiVoiceClip::factory()->create(['hash' => AiVoiceService::hashFor('Bingo', 'en', 'woman-id')]);
 
         $this->artisan('ai-voice:prewarm', ['--source' => ['books']])
             ->expectsOutputToContain('1 clip(s) already cached.')
@@ -295,14 +335,14 @@ class AiVoicePrewarmTest extends TestCase
             ->assertSuccessful();
 
         $clip = AiVoiceClip::sole();
-        $this->assertSame(AiVoiceService::hashFor('Bluey', 'af_heart'), $clip->hash);
+        $this->assertSame(AiVoiceService::hashFor('Bluey', 'en', 'woman-id'), $clip->hash);
         Storage::disk('s3')->assertExists($clip->path);
     }
 
     public function test_the_job_skips_a_clip_made_since_it_was_queued(): void
     {
         Http::fake();
-        $clip = AiVoiceClip::factory()->create(['hash' => AiVoiceService::hashFor('Bluey', 'af_heart'), 'hits' => 3]);
+        $clip = AiVoiceClip::factory()->create(['hash' => AiVoiceService::hashFor('Bluey', 'en', 'woman-id'), 'hits' => 3]);
 
         (new GenerateAiVoiceClip('Bluey', 'en'))->handle(app(AiVoiceService::class));
 

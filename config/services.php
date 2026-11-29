@@ -64,21 +64,22 @@ return [
     ],
 
     /*
-     * Text-to-speech for the AI voice (AiVoiceService). Names stay
-     * model-agnostic: a different model is a config change here, and since
-     * the model is part of each clip's hash, the cache refills itself.
-     *
-     * voices: per-locale allow-list; the first entry is that locale's default.
+     * Text-to-speech for the AI voice (AiVoiceService): one model, three
+     * cloned voices. Everything that changes how a clip sounds is part of
+     * its identity, so changing any of it refills the cache by warming.
      */
     'ai_voice' => [
         'provider' => env('AI_VOICE_PROVIDER', 'deepinfra'),
         'api_key' => env('AI_VOICE_API_KEY'),
-        'endpoint' => env('AI_VOICE_ENDPOINT', 'https://api.deepinfra.com/v1/audio/speech'),
-        'model' => env('AI_VOICE_MODEL', 'hexgrad/Kokoro-82M'),
+        'base_url' => env('AI_VOICE_BASE_URL', 'https://api.deepinfra.com/v1'),
+        // The one model every voice speaks through (issue #234,
+        // docs/adr/0001-one-cloned-voice-model.md). Not read from .env, so a
+        // leftover AI_VOICE_MODEL from the Kokoro days cannot bring it back.
+        'model' => 'ResembleAI/chatterbox-multilingual',
         // How long a clip requested over HTTP (a live play or a prefetch)
-        // waits on the provider: the client falls back after at most 5 s, so
-        // this only decides whether a slow (and already billed) clip is kept
-        // for the next play or thrown away and counted towards a pause.
+        // waits on the provider: the client falls back after 5 s, so this
+        // only decides whether a slow (and already billed) clip is kept for
+        // the next play or thrown away and counted towards a pause.
         'timeout' => (int) env('AI_VOICE_TIMEOUT') ?: 20,
         // The same for a clip made in the background (GenerateAiVoiceClip),
         // where nobody is waiting, so a long page or summary has time to
@@ -86,40 +87,24 @@ return [
         // inside GenerateAiVoiceClip::$timeout.
         'job_timeout' => (int) env('AI_VOICE_JOB_TIMEOUT') ?: 30,
         // Dollars per 1M input characters; only used to estimate cost in reports.
-        'price_per_million' => (float) env('AI_VOICE_PRICE_PER_MILLION') ?: 0.62,
+        'price_per_million' => (float) env('AI_VOICE_PRICE_PER_MILLION') ?: 1.0,
+        // Where the committed reference recordings live, one per voice.
+        'references' => resource_path('ai-voice/voices'),
+        // The Woman, the Man and Santa (App\Support\ClonedVoices), as the
+        // DeepInfra voice ids ai-voice:clone printed. A voice without one is
+        // never offered.
         'voices' => [
-            'en' => ['af_heart', 'af_bella', 'af_nova', 'am_puck', 'am_michael', 'bf_emma', 'bm_george', 'am_santa'],
-            'es' => ['ef_dora', 'em_alex', 'em_santa'],
-            'fr' => ['ff_siwis'],
+            'woman' => env('AI_VOICE_WOMAN'),
+            'man' => env('AI_VOICE_MAN'),
+            'santa' => env('AI_VOICE_SANTA'),
         ],
-        // The voice a seasonal theme (HandleInertiaRequests::getCurrentTheme)
-        // speaks in, per locale, for people who never picked one. Used only
-        // while it is in that locale's list above; French has no Santa voice.
-        'seasonal_voices' => [
-            'christmas' => ['en' => 'am_santa', 'es' => 'em_santa'],
-        ],
-        // The Woman, the Man and Santa cloned on DeepInfra for the one
-        // expressive model (issue #234, docs/adr/0001-one-cloned-voice-model.md).
-        // Only the ai-voice:references, ai-voice:clone and ai-voice:audition
-        // commands use them so far; nobody hears them on the site yet.
-        'cloned' => [
-            'model' => 'ResembleAI/chatterbox-multilingual',
-            'base_url' => 'https://api.deepinfra.com/v1',
-            // Where the committed reference recordings live, one per voice.
-            'references' => resource_path('ai-voice/voices'),
-            // Printed by ai-voice:clone.
-            'voices' => [
-                'woman' => env('AI_VOICE_WOMAN'),
-                'man' => env('AI_VOICE_MAN'),
-                'santa' => env('AI_VOICE_SANTA'),
-            ],
-            // One set for the whole site, tuned with ai-voice:audition.
-            'rendition' => [
-                'exaggeration' => 0.5,
-                'cfg' => 0.5,
-                'temperature' => 0.8,
-                'seed' => 1234,
-            ],
+        // One set for the whole site, tuned with ai-voice:audition. Part of
+        // every clip's identity, so changing one remakes the clips.
+        'rendition' => [
+            'exaggeration' => 0.65,
+            'cfg' => 0.4,
+            'temperature' => 0.8,
+            'seed' => 1234,
         ],
     ],
 

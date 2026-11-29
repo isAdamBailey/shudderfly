@@ -10,14 +10,14 @@ use Illuminate\Support\Facades\Http;
  * DeepInfra calls for the cloned voices: recording a reference from
  * Kokoro, uploading it as a voice, and speaking with that voice through
  * the one expressive model. No caching, budget or failure handling:
- * callers decide that.
+ * callers (AiVoiceService, ai-voice:audition) decide that.
  */
 class ClonedVoiceClient
 {
     private const TIMEOUT_SECONDS = 120;
 
-    // Pinned rather than read from services.ai_voice.model/endpoint: the
-    // references must be recordable from Kokoro after the site stops using it.
+    // Pinned: the site no longer speaks through Kokoro, but the references
+    // are recorded from it.
     private const KOKORO_MODEL = 'hexgrad/Kokoro-82M';
 
     /**
@@ -59,13 +59,14 @@ class ClonedVoiceClient
     /**
      * The provider's answer to speaking $text in $locale with the voice
      * $voiceId, as MP3, unchecked: AiVoiceService::extractAudio() reads it.
+     * $http is for a caller with its own timeouts and retries.
      *
      * @param  array{exaggeration: float, cfg: float, temperature: float, seed: int}  $rendition
      */
-    public function speak(string $text, string $locale, string $voiceId, array $rendition): Response
+    public function speak(string $text, string $locale, string $voiceId, array $rendition, ?PendingRequest $http = null): Response
     {
-        return $this->http()
-            ->post($this->url('inference/'.config('services.ai_voice.cloned.model')), [
+        return ($http ?? $this->http())->withToken($this->apiKey())
+            ->post($this->url('inference/'.config('services.ai_voice.model')), [
                 'text' => $text,
                 'voice_id' => $voiceId,
                 'language_id' => $locale,
@@ -76,11 +77,16 @@ class ClonedVoiceClient
 
     private function url(string $path): string
     {
-        return config('services.ai_voice.cloned.base_url')."/{$path}";
+        return config('services.ai_voice.base_url')."/{$path}";
     }
 
     private function http(): PendingRequest
     {
-        return Http::withToken((string) config('services.ai_voice.api_key'))->timeout(self::TIMEOUT_SECONDS);
+        return Http::withToken($this->apiKey())->timeout(self::TIMEOUT_SECONDS);
+    }
+
+    private function apiKey(): string
+    {
+        return (string) config('services.ai_voice.api_key');
     }
 }

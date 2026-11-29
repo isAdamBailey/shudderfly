@@ -58,7 +58,7 @@ class AiVoiceTest extends TestCase
         return $this->postJson(route('ai-voice.speak'), array_merge([
             'text' => 'Hello  there @friend',
             'locale' => 'en',
-            'voice' => 'am_puck',
+            'voice' => 'man',
         ], $overrides));
     }
 
@@ -66,22 +66,28 @@ class AiVoiceTest extends TestCase
     {
         $this->fakeProvider();
 
-        $response = $this->speak()->assertOk();
+        $response = $this->speak(['locale' => 'es'])->assertOk();
 
         Http::assertSentCount(1);
-        Http::assertSent(fn (ClientRequest $request) => $request['input'] === 'Hello there friend'
-            && $request['voice'] === 'am_puck'
-            && $request['model'] === 'hexgrad/Kokoro-82M'
+        Http::assertSent(fn (ClientRequest $request) => $request->url() === 'https://ai-voice.test/v1/inference/ResembleAI/chatterbox-multilingual'
+            && $request['text'] === 'Hello there friend'
+            && $request['voice_id'] === 'man-id'
+            && $request['language_id'] === 'es'
             && $request['response_format'] === 'mp3'
-            && $request['speed'] == 1
+            && $request['exaggeration'] == 0.65
+            && $request['cfg'] == 0.4
+            && $request['temperature'] == 0.8
+            && $request['seed'] === 1234
+            && ! isset($request['speed'])
             && $request->hasHeader('Authorization', 'Bearer testing'));
 
         $clip = AiVoiceClip::sole();
-        $this->assertSame('en', $clip->locale);
-        $this->assertSame('am_puck', $clip->voice);
+        $this->assertSame('es', $clip->locale);
+        $this->assertSame('man', $clip->voice);
+        $this->assertSame('ResembleAI/chatterbox-multilingual', $clip->model);
         $this->assertSame(18, $clip->characters);
         $this->assertSame(1, $clip->hits);
-        $this->assertSame("ai-voice/en/{$clip->hash}.mp3", $clip->path);
+        $this->assertSame("ai-voice/es/{$clip->hash}.mp3", $clip->path);
         Storage::disk('s3')->assertExists($clip->path);
         $this->assertSame(self::AUDIO, Storage::disk('s3')->get($clip->path));
         $response->assertJson(['url' => $clip->url]);
@@ -109,43 +115,85 @@ class AiVoiceTest extends TestCase
         $first = $this->speak(['speed' => 1.25])->assertOk()->json('url');
         $second = $this->speak()->assertOk()->json('url');
         $this->postJson(route('ai-voice.prefetch'), [
-            'text' => 'Hello there friend', 'locale' => 'en', 'voice' => 'am_puck', 'speed' => 3,
+            'text' => 'Hello there friend', 'locale' => 'en', 'voice' => 'man', 'speed' => 3,
         ])->assertOk()->assertJson(['url' => $first]);
 
         $this->assertSame($first, $second);
         Http::assertSentCount(1);
-        Http::assertSent(fn (ClientRequest $request) => $request['speed'] == 1);
+        Http::assertSent(fn (ClientRequest $request) => ! isset($request['speed']));
         $this->assertSame(2, AiVoiceClip::sole()->hits);
     }
 
-    public function test_the_hash_is_unchanged_so_existing_clips_stay_cached(): void
-    {
-        // Pinned from before speed stopped being a parameter, when it was
-        // hashed as "1.00": changing it would orphan every stored clip.
-        $this->assertSame(
-            'a3d7d8beef35594186c34d32ed49f96dd90cdb5fb89bc89923da1a3fdd824552',
-            AiVoiceService::hashFor('Hello there friend', 'am_puck'),
-        );
-    }
-
-    public static function voiceFallbacks(): array
+    public static function clipIdentity(): array
     {
         return [
-            'voice from another locale' => ['es', 'am_puck', 'ef_dora'],
-            'no voice' => ['fr', null, 'ff_siwis'],
-            'unknown voice' => ['en', 'nope', 'af_heart'],
+            'the voice id' => [[], ['services.ai_voice.voices.man' => 'man-id-2']],
+            'a rendition setting' => [[], ['services.ai_voice.rendition.exaggeration' => 0.7]],
+            'the seed' => [[], ['services.ai_voice.rendition.seed' => 99]],
+            'the language' => [['locale' => 'fr'], []],
+            'the voice' => [['voice' => 'woman'], []],
+            'the text' => [['text' => 'Hello there'], []],
         ];
     }
 
-    #[DataProvider('voiceFallbacks')]
-    public function test_a_voice_not_allowed_for_the_locale_falls_back_to_its_default(string $locale, ?string $voice, string $expected): void
+    #[DataProvider('clipIdentity')]
+    public function test_a_clip_is_remade_when_anything_that_changes_its_sound_changes(array $request, array $config): void
     {
         $this->fakeProvider();
+        $this->speak()->assertOk();
 
-        $this->speak(['locale' => $locale, 'voice' => $voice])->assertOk();
+        config($config);
+        $this->speak($request)->assertOk();
 
-        Http::assertSent(fn (ClientRequest $request) => $request['voice'] === $expected);
+        Http::assertSentCount(2);
+        $this->assertSame(2, AiVoiceClip::count());
+    }
+
+    public static function voiceChoices(): array
+    {
+        return [
+            'the man' => [null, 'man', 'man'],
+            'the woman' => [null, 'woman', 'woman'],
+            'no pick' => [null, null, 'woman'],
+            'an old kokoro pick' => [null, 'af_heart', 'woman'],
+            'santa outside christmas' => [null, 'santa', 'woman'],
+            'no pick at christmas' => ['christmas', null, 'santa'],
+            'santa at christmas' => ['christmas', 'santa', 'santa'],
+            'the man at christmas' => ['christmas', 'man', 'man'],
+            'an unknown voice at christmas' => ['christmas', 'nope', 'santa'],
+        ];
+    }
+
+    #[DataProvider('voiceChoices')]
+    public function test_the_voice_spoken_in_follows_the_pick_and_the_season(?string $theme, ?string $voice, string $expected): void
+    {
+        config(['app.force_theme' => $theme]);
+        $this->fakeProvider();
+
+        $this->speak(['voice' => $voice])->assertOk();
+
+        Http::assertSent(fn (ClientRequest $request) => $request['voice_id'] === "{$expected}-id");
         $this->assertSame($expected, AiVoiceClip::sole()->voice);
+    }
+
+    public function test_a_voice_without_a_voice_id_is_never_spoken_in(): void
+    {
+        config(['app.force_theme' => 'christmas', 'services.ai_voice.voices.santa' => '']);
+        $this->fakeProvider();
+
+        $this->speak(['voice' => 'santa'])->assertOk();
+
+        Http::assertSent(fn (ClientRequest $request) => $request['voice_id'] === 'woman-id');
+    }
+
+    public function test_is_off_when_no_voice_has_a_voice_id(): void
+    {
+        config(['services.ai_voice.voices' => ['woman' => '', 'man' => null, 'santa' => '']]);
+        $this->fakeProvider();
+
+        $this->speak()->assertNotFound();
+
+        Http::assertNothingSent();
     }
 
     public function test_the_native_json_response_shape_is_accepted(): void
@@ -191,7 +239,7 @@ class AiVoiceTest extends TestCase
         config(['services.ai_voice.timeout' => 20]);
         $timeouts = [];
         Http::fake(function ($request, array $options) use (&$timeouts) {
-            $timeouts[$request['input']] = $options['timeout'];
+            $timeouts[$request['text']] = $options['timeout'];
 
             return Http::response(self::AUDIO, 200, ['Content-Type' => 'audio/mpeg']);
         });
@@ -583,13 +631,13 @@ class AiVoiceTest extends TestCase
 
     public function test_a_row_stored_by_a_racing_request_is_reused_instead_of_failing(): void
     {
-        $hash = AiVoiceService::hashFor('Hello there friend', 'am_puck');
+        $hash = AiVoiceService::hashFor('Hello there friend', 'en', 'man-id');
 
         // Another host (no shared lock) finishes the same clip while this
         // request is still waiting on the provider.
         Http::fake(function () use ($hash) {
             AiVoiceClip::create([
-                'hash' => $hash, 'locale' => 'en', 'voice' => 'am_puck', 'model' => 'hexgrad/Kokoro-82M',
+                'hash' => $hash, 'locale' => 'en', 'voice' => 'man', 'model' => 'ResembleAI/chatterbox-multilingual',
                 'speed' => 1, 'characters' => 18, 'path' => "ai-voice/en/{$hash}.mp3",
             ]);
 
@@ -635,14 +683,14 @@ class AiVoiceTest extends TestCase
     public function test_ai_voice_prop_is_shared_only_when_enabled(): void
     {
         $this->get(route('dashboard'))->assertInertia(fn (Assert $page) => $page
-            ->where('aiVoice.voices.en.0', 'af_heart')
-            ->where('aiVoice.voices.fr', ['ff_siwis'])
-            ->where('aiVoice.seasonal', [])
+            ->where('aiVoice.voices', ['woman', 'man'])
+            ->where('aiVoice.default', 'woman')
         );
 
         config(['app.force_theme' => 'christmas']);
         $this->get(route('dashboard'))->assertInertia(fn (Assert $page) => $page
-            ->where('aiVoice.seasonal', ['en' => 'am_santa', 'es' => 'em_santa'])
+            ->where('aiVoice.voices', ['woman', 'man', 'santa'])
+            ->where('aiVoice.default', 'santa')
         );
 
         SiteSetting::where('key', AiVoice::SETTING_KEY)->update(['value' => '0']);

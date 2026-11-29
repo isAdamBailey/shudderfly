@@ -28,8 +28,8 @@ class AiVoiceAuditionTest extends TestCase
         $this->dir = sys_get_temp_dir().'/ai-voice-audition-'.uniqid();
         File::ensureDirectoryExists("{$this->dir}/references");
         config([
-            'services.ai_voice.cloned.references' => "{$this->dir}/references",
-            'services.ai_voice.cloned.base_url' => 'https://deepinfra.test/v1',
+            'services.ai_voice.references' => "{$this->dir}/references",
+            'services.ai_voice.base_url' => 'https://deepinfra.test/v1',
         ]);
     }
 
@@ -111,7 +111,7 @@ class AiVoiceAuditionTest extends TestCase
 
     private function fakeChatterbox(): void
     {
-        config(['services.ai_voice.cloned.voices' => ['woman' => 'id-w', 'man' => 'id-m', 'santa' => 'id-s']]);
+        config(['services.ai_voice.voices' => ['woman' => 'id-w', 'man' => 'id-m', 'santa' => 'id-s']]);
         Http::fake(['deepinfra.test/v1/inference/*' => fn (Request $request) => Http::response([
             'audio' => 'data:audio/mpeg;base64,'.base64_encode("MP3:{$request['voice_id']}:{$request['language_id']}"),
         ])]);
@@ -134,8 +134,8 @@ class AiVoiceAuditionTest extends TestCase
         $this->assertSame('MP3:id-s:fr', File::get("{$this->dir}/samples/santa-fr.mp3"));
         Http::assertSent(fn (Request $request) => str_ends_with($request->url(), '/inference/ResembleAI/chatterbox-multilingual')
             && $request['response_format'] === 'mp3'
-            && $request['exaggeration'] === 0.5
-            && $request['cfg'] === 0.5
+            && $request['exaggeration'] === 0.65
+            && $request['cfg'] === 0.4
             && $request['temperature'] === 0.8
             && $request['seed'] === 1234);
         $this->assertSame(0, AiVoiceClip::count());
@@ -159,7 +159,7 @@ class AiVoiceAuditionTest extends TestCase
             && $request['language_id'] === 'es'
             && $request['cfg'] === 0.0
             && $request['seed'] === 7
-            && $request['exaggeration'] === 0.5);
+            && $request['exaggeration'] === 0.65);
     }
 
     public function test_audition_refuses_a_setting_outside_its_range(): void
@@ -175,7 +175,7 @@ class AiVoiceAuditionTest extends TestCase
 
     public function test_audition_reports_a_failed_sample_and_still_writes_the_rest(): void
     {
-        config(['services.ai_voice.cloned.voices' => ['woman' => 'id-w', 'man' => 'id-m', 'santa' => 'id-s']]);
+        config(['services.ai_voice.voices' => ['woman' => 'id-w', 'man' => 'id-m', 'santa' => 'id-s']]);
         Http::fake(['deepinfra.test/v1/inference/*' => fn (Request $request) => $request['language_id'] === 'fr'
             ? Http::response('busy', 429)
             : Http::response(['audio' => base64_encode('MP3')])]);
@@ -192,7 +192,7 @@ class AiVoiceAuditionTest extends TestCase
     public function test_audition_refuses_a_voice_that_has_not_been_cloned(): void
     {
         Http::fake();
-        config(['services.ai_voice.cloned.voices.santa' => '']);
+        config(['services.ai_voice.voices.santa' => '']);
 
         $this->artisan('ai-voice:audition', ['voice' => ['santa'], '--out' => "{$this->dir}/samples"])
             ->expectsOutputToContain('AI_VOICE_SANTA')

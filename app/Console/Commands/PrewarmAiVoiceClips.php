@@ -11,6 +11,7 @@ use App\Models\SiteSetting;
 use App\Models\Song;
 use App\Services\AiVoiceService;
 use App\Support\AiVoice;
+use App\Support\ClonedVoices;
 use App\Support\SpokenText;
 use App\Support\SpokenTranslationKeys;
 use Illuminate\Console\Command;
@@ -26,7 +27,7 @@ class PrewarmAiVoiceClips extends Command
 
     protected $signature = 'ai-voice:prewarm
         {--locale=* : Locales to warm (default: en plus every locale a user has picked)}
-        {--voice= : Voice to warm in (default: the seasonal voice, else each locale\'s default)}
+        {--voice= : woman, man or santa, Santa only during Christmas (default: the default voice, Santa during Christmas)}
         {--source=* : ui, games, books and/or songs (default: all)}
         {--dry-run : Report how many clips would be made and their cost, without making them}
         {--sync : Make the clips now instead of queueing them}';
@@ -43,7 +44,8 @@ class PrewarmAiVoiceClips extends Command
         $locales = $this->option('locale') ?: AiVoice::spokenLocales();
 
         if ($this->rejectUnknown('source', $sources, self::SOURCES)
-            || $this->rejectUnknown('locale', $locales, SetLocale::SUPPORTED_LOCALES)) {
+            || $this->rejectUnknown('locale', $locales, SetLocale::SUPPORTED_LOCALES)
+            || $this->rejectUnknown('voice', array_filter([$this->option('voice')]), ClonedVoices::available())) {
             return Command::FAILURE;
         }
 
@@ -164,7 +166,8 @@ class PrewarmAiVoiceClips extends Command
         foreach ($locales as $locale) {
             foreach ($sources as $source) {
                 foreach ($this->phrases($source, $locale) as [$text, $voice]) {
-                    $key = AiVoiceService::keyFor($text, $locale, $voice ?? $this->option('voice') ?? AiVoice::warmingVoice($locale));
+                    // No voice means the default, as for warming (AiVoice::warm()).
+                    $key = AiVoiceService::keyFor($text, $locale, $voice ?? $this->option('voice'));
 
                     if ($key === null) {
                         // Text with nothing to say is skipped quietly; only length is reported.
@@ -248,7 +251,7 @@ class PrewarmAiVoiceClips extends Command
             // The voice picker previews this line in every voice it offers,
             // so make all of them unless one voice was asked for.
             if ($key === 'speech.voice_sample' && ! $this->option('voice')) {
-                foreach (config("services.ai_voice.voices.{$locale}", []) as $voice) {
+                foreach (ClonedVoices::available() as $voice) {
                     yield [$text, $voice];
                 }
             }

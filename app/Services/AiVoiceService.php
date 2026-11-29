@@ -7,6 +7,7 @@ use App\Exceptions\AiVoicePaused;
 use App\Exceptions\AiVoiceUnavailable;
 use App\Models\AiVoiceClip;
 use App\Support\AiVoice;
+use App\Support\ClonedVoices;
 use Carbon\CarbonInterface;
 use Illuminate\Contracts\Cache\LockTimeoutException;
 use Illuminate\Http\Client\ConnectionException;
@@ -21,7 +22,7 @@ use Illuminate\Support\Facades\Storage;
 /**
  * Turns text into a cached AI voice clip on S3.
  *
- * Each unique (model, voice, text) is generated once: the
+ * Each unique (model, voice id, language, rendition, text) is generated once: the
  * ai_voice_clips table maps its hash to the stored file, so every later
  * request is a single indexed query and the browser fetches the audio
  * straight from S3/CloudFront.
@@ -44,9 +45,7 @@ class AiVoiceService
      */
     public const SPEAKABLE = '/[\p{L}\p{N}\p{S}]/u';
 
-    // The only speed clips are made at. It stays in the hash, formatted as
-    // when speed was a parameter, so clips stored before then keep their
-    // hashes: the table holds no text to hash them again from.
+    // The only speed clips are made at, the model's own; recorded on the row.
     private const CLIP_SPEED = 1.0;
 
     private const CONNECT_TIMEOUT_SECONDS = 3;
@@ -101,16 +100,15 @@ class AiVoiceService
      * so prune keeps it, and a new one may only use the ahead-of-time share
      * of today's budget, leaving the rest for live plays.
      *
-     * @throws \InvalidArgumentException when $text, once normalized, has nothing to say or is too long
+     * @throws \InvalidArgumentException when $text, once normalized, has nothing to say or is too long, or no voice has an id
      * @throws AiVoiceBudgetExceeded
      * @throws AiVoiceUnavailable
      */
     public function clipFor(string $text, string $locale, ?string $voice, bool $ahead = false): AiVoiceClip
     {
         $key = self::keyFor($text, $locale, $voice)
-            ?? throw new \InvalidArgumentException('AI voice text must have a letter, digit or symbol and at most '.self::MAX_CHARACTERS.' characters');
-        ['text' => $text, 'voice' => $voice, 'hash' => $hash] = $key;
-        $model = (string) config('services.ai_voice.model');
+            ?? throw new \InvalidArgumentException('AI voice text must have a letter, digit or symbol and at most '.self::MAX_CHARACTERS.' characters, and a voice must have an id');
+        ['text' => $text, 'voice' => $voice, 'voiceId' => $voiceId, 'hash' => $hash] = $key;
 
         if ($clip = $this->findClip($hash, $ahead)) {
             return $clip;
@@ -127,7 +125,7 @@ class AiVoiceService
             // pay the provider and race to insert the same unique hash.
             return Cache::lock("ai-voice:{$hash}", $this->lockSeconds())->block(
                 self::LOCK_WAIT_SECONDS,
-                fn () => $this->findClip($hash, $ahead) ?? $this->generate($hash, $text, $locale, $voice, $model, $ahead)
+                fn () => $this->findClip($hash, $ahead) ?? $this->generate($hash, $text, $locale, $voice, $voiceId, $ahead)
             );
         } catch (LockTimeoutException) {
             // The other request is still on the provider. The client has
@@ -149,17 +147,19 @@ class AiVoiceService
     }
 
     /**
-     * The cache key for an already-normalized text. Provider and model are
-     * both in it, so switching either invalidates the cache instead of
-     * serving the old voice's clips.
+     * A clip's identity for an already-normalized text: everything that
+     * changes how it sounds (model, voice id, language, rendition settings
+     * and text), so changing any of them remakes the clip instead of
+     * serving one that sounds different.
      */
-    public static function hashFor(string $text, string $voice): string
+    public static function hashFor(string $text, string $locale, string $voiceId): string
     {
         return hash('sha256', implode('|', [
             config('services.ai_voice.provider'),
             config('services.ai_voice.model'),
-            $voice,
-            number_format(self::CLIP_SPEED, 2, '.', ''),
+            $voiceId,
+            $locale,
+            json_encode(ClonedVoices::rendition()),
             $text,
         ]));
     }
@@ -175,33 +175,24 @@ class AiVoiceService
 
     /**
      * What clipFor() would speak and store for these arguments: the
-     * normalized text, the allowed voice and the cache hash. Null when the
-     * text has nothing to say or is too long to make a clip of.
+     * normalized text, the voice it is spoken in (ClonedVoices::resolve())
+     * with its voice id, and the clip's hash. Null when the text has nothing
+     * to say or is too long to make a clip of, or no voice has an id.
      *
-     * @return array{text: string, voice: string, hash: string}|null
+     * @return array{text: string, voice: string, voiceId: string, hash: string}|null
      */
     public static function keyFor(string $text, string $locale, ?string $voice): ?array
     {
         $text = self::normalize($text);
+        $voice = ClonedVoices::resolve($voice);
 
-        if (! self::fits($text)) {
+        if (! self::fits($text) || $voice === null) {
             return null;
         }
 
-        $voice = self::voiceFor($locale, $voice);
+        $voiceId = (string) ClonedVoices::voiceId($voice);
 
-        return ['text' => $text, 'voice' => $voice, 'hash' => self::hashFor($text, $voice)];
-    }
-
-    /**
-     * $voice when it is allowed for $locale, otherwise that locale's default
-     * (the first in its list, falling back to English's).
-     */
-    private static function voiceFor(string $locale, ?string $voice): string
-    {
-        $voices = config("services.ai_voice.voices.{$locale}") ?: config('services.ai_voice.voices.en');
-
-        return in_array($voice, $voices, true) ? $voice : $voices[0];
+        return ['text' => $text, 'voice' => $voice, 'voiceId' => $voiceId, 'hash' => self::hashFor($text, $locale, $voiceId)];
     }
 
     /**
@@ -227,13 +218,13 @@ class AiVoiceService
         return $clip;
     }
 
-    private function generate(string $hash, string $text, string $locale, string $voice, string $model, bool $ahead): AiVoiceClip
+    private function generate(string $hash, string $text, string $locale, string $voice, string $voiceId, bool $ahead): AiVoiceClip
     {
         $characters = mb_strlen($text);
         $this->reserveBudget($characters, $ahead ? AiVoice::aheadOfTimeCharacterLimit() : AiVoice::dailyCharacterLimit());
 
         try {
-            $audio = $this->synthesize($text, $voice, $model);
+            $audio = $this->synthesize($text, $locale, $voiceId);
         } catch (AiVoiceUnavailable $exception) {
             // A timeout or dropped connection may still have been billed,
             // so it stays charged; anything else produced no audio.
@@ -257,7 +248,7 @@ class AiVoiceService
         return AiVoiceClip::createOrFirst(['hash' => $hash], [
             'locale' => $locale,
             'voice' => $voice,
-            'model' => $model,
+            'model' => config('services.ai_voice.model'),
             'speed' => self::CLIP_SPEED,
             'characters' => $characters,
             'path' => $path,
@@ -337,9 +328,9 @@ class AiVoiceService
     }
 
     /**
-     * MP3 bytes for $text from the provider.
+     * MP3 bytes for $text in $locale and the voice $voiceId from the provider.
      */
-    private function synthesize(string $text, string $voice, string $model): string
+    private function synthesize(string $text, string $locale, string $voiceId): string
     {
         if (! AiVoice::configured()) {
             if (Cache::add('ai-voice:unconfigured-logged', true, now()->addDay())) {
@@ -350,15 +341,13 @@ class AiVoiceService
         }
 
         try {
-            $response = $this->httpClient()
-                ->withToken((string) config('services.ai_voice.api_key'))
-                ->post((string) config('services.ai_voice.endpoint'), [
-                    'model' => $model,
-                    'input' => $text,
-                    'voice' => $voice,
-                    'speed' => self::CLIP_SPEED,
-                    'response_format' => 'mp3',
-                ]);
+            $response = app(ClonedVoiceClient::class)->speak(
+                $text,
+                $locale,
+                $voiceId,
+                ClonedVoices::rendition(),
+                $this->httpClient(),
+            );
         } catch (\Throwable $exception) {
             // A timeout is the provider's. Playback falls back to the device
             // voice, so it is not an error of ours. Anything else is.
@@ -448,9 +437,9 @@ class AiVoiceService
     }
 
     /**
-     * The OpenAI-compatible endpoint answers with the raw audio bytes; the
-     * native one wraps them in JSON as base64, sometimes as a data URL.
-     * Accept both so switching endpoints is only a config change.
+     * The native inference endpoint wraps the audio in JSON as base64,
+     * sometimes as a data URL; an OpenAI-compatible one answers with the raw
+     * bytes. Both are accepted.
      */
     public static function extractAudio(Response $response): string
     {

@@ -5,7 +5,7 @@ import LanguageSelect from "@/Components/LanguageSelect.vue";
 import SpeakButton from "@/Components/SpeakButton.vue";
 import {
     aiVoiceEnabled,
-    aiVoicesForLocale,
+    aiVoices as allowedAiVoices,
     resolveAiVoice,
     saveAiVoice,
 } from "@/composables/aiVoice";
@@ -113,27 +113,23 @@ const { canEditPages } = usePermissions();
 const page = usePage();
 const currentLocale = computed(() => getAppLocaleFromPage(page));
 
-// With the AI voice on, only its voices for the app locale are offered, and
-// the device voices are hidden. The same gate speech itself uses.
+// With the AI voice on, only its voices are offered (the same in every
+// language), and the device voices are hidden. The same gate speech uses.
 const aiVoiceOn = computed(() => aiVoiceEnabled());
-const aiVoices = computed(() => aiVoicesForLocale(currentLocale.value));
+const aiVoices = computed(allowedAiVoices);
 
-// Re-resolved when the locale or the allowed voices change.
-const selectedAiVoice = ref(resolveAiVoice(currentLocale.value));
+// Re-resolved when the allowed voices change.
+const selectedAiVoice = ref(resolveAiVoice());
 watch(aiVoices, () => {
-    selectedAiVoice.value = resolveAiVoice(currentLocale.value);
+    selectedAiVoice.value = resolveAiVoice();
 });
 
-// A voice added to the config without a label shows its id, not the key.
 function aiVoiceLabel(voice) {
-    const key = `speech.ai_voice.${voice}`;
-    const label = t(key);
-
-    return label === key ? voice : label;
+    return t(`speech.ai_voice.${voice}`);
 }
 
 function setAiVoice(voice) {
-    saveAiVoice(currentLocale.value, voice);
+    saveAiVoice(voice);
     selectedAiVoice.value = voice;
     speak(t("speech.voice_changed", { name: aiVoiceLabel(voice) }));
 }
