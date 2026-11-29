@@ -74,8 +74,8 @@ class AiVoiceTest extends TestCase
             && $request['voice_id'] === 'man-id'
             && $request['language_id'] === 'es'
             && $request['response_format'] === 'mp3'
-            && $request['exaggeration'] == 0.5
-            && $request['cfg'] == 0.5
+            && $request['exaggeration'] == 0.65
+            && $request['cfg'] == 0.4
             && $request['temperature'] == 0.8
             && $request['seed'] === 1234
             && ! isset($request['speed'])

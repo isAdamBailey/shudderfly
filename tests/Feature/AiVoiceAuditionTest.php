@@ -134,8 +134,8 @@ class AiVoiceAuditionTest extends TestCase
         $this->assertSame('MP3:id-s:fr', File::get("{$this->dir}/samples/santa-fr.mp3"));
         Http::assertSent(fn (Request $request) => str_ends_with($request->url(), '/inference/ResembleAI/chatterbox-multilingual')
             && $request['response_format'] === 'mp3'
-            && $request['exaggeration'] === 0.5
-            && $request['cfg'] === 0.5
+            && $request['exaggeration'] === 0.65
+            && $request['cfg'] === 0.4
             && $request['temperature'] === 0.8
             && $request['seed'] === 1234);
         $this->assertSame(0, AiVoiceClip::count());
@@ -159,7 +159,7 @@ class AiVoiceAuditionTest extends TestCase
             && $request['language_id'] === 'es'
             && $request['cfg'] === 0.0
             && $request['seed'] === 7
-            && $request['exaggeration'] === 0.5);
+            && $request['exaggeration'] === 0.65);
     }
 
     public function test_audition_refuses_a_setting_outside_its_range(): void

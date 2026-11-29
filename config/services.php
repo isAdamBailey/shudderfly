@@ -101,8 +101,8 @@ return [
         // One set for the whole site, tuned with ai-voice:audition. Part of
         // every clip's identity, so changing one remakes the clips.
         'rendition' => [
-            'exaggeration' => 0.5,
-            'cfg' => 0.5,
+            'exaggeration' => 0.65,
+            'cfg' => 0.4,
             'temperature' => 0.8,
             'seed' => 1234,
         ],
