@@ -615,6 +615,7 @@ class AiVoiceTest extends TestCase
         $this->speak(['text' => str_repeat('a', AiVoiceService::MAX_CHARACTERS + 1)])->assertJsonValidationErrors('text');
         $this->speak(['locale' => 'de'])->assertJsonValidationErrors('locale');
         $this->speak(['text' => ' @@ '])->assertJsonValidationErrors('text');
+        $this->speak(['text' => '... — !!!'])->assertJsonValidationErrors('text');
 
         Http::assertNothingSent();
     }
@@ -662,9 +663,14 @@ class AiVoiceTest extends TestCase
 
     public function test_the_service_rejects_text_that_normalizes_to_nothing(): void
     {
-        $this->expectException(\InvalidArgumentException::class);
-
-        app(AiVoiceService::class)->clipFor(' @ ', 'en', null);
+        foreach ([' @ ', '... — !!!'] as $text) {
+            try {
+                app(AiVoiceService::class)->clipFor($text, 'en', null);
+                $this->fail('Expected empty or punctuation-only text to be rejected.');
+            } catch (\InvalidArgumentException) {
+                $this->addToAssertionCount(1);
+            }
+        }
     }
 
     public function test_normalize_matches_the_client_cleanup(): void

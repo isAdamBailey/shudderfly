@@ -167,8 +167,8 @@ class PrewarmAiVoiceClips extends Command
                     $key = AiVoiceService::keyFor($text, $locale, $voice ?? $this->option('voice') ?? AiVoice::warmingVoice($locale));
 
                     if ($key === null) {
-                        // Blank text is nothing to say; anything else was too long.
-                        $tooLong += AiVoiceService::normalize($text) === '' ? 0 : 1;
+                        // Text with nothing to say is skipped quietly; only length is reported.
+                        $tooLong += mb_strlen(AiVoiceService::normalize($text)) > AiVoiceService::MAX_CHARACTERS ? 1 : 0;
 
                         continue;
                     }
