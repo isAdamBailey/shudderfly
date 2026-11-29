@@ -68,7 +68,7 @@ describe("useGameIntroSpeech", () => {
 
     describe("with the AI voice on", () => {
         beforeEach(() => {
-            pageProps.aiVoice = { voices: { en: ["af_heart"] } };
+            pageProps.aiVoice = { voices: ["woman"], default: "woman" };
         });
 
         it("plays the intro with the AI voice", async () => {
@@ -109,7 +109,7 @@ describe("useGameIntroSpeech", () => {
 
     describe("tapping the same thing again", () => {
         beforeEach(() => {
-            pageProps.aiVoice = { voices: { en: ["af_heart"] } };
+            pageProps.aiVoice = { voices: ["woman"], default: "woman" };
         });
 
         it("doesn't restart a line still being fetched", async () => {

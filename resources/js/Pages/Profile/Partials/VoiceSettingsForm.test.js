@@ -30,9 +30,7 @@ vi.mock("@/composables/aiVoice", async () =>
 
 vi.mock("@/composables/useTranslations", () => ({
     useTranslations: () => ({
-        // One voice has a label; the rest show their id.
-        t: (key) =>
-            key === "speech.ai_voice.am_puck" ? "Puck (playful)" : key,
+        t: (key) => key,
     }),
 }));
 
@@ -67,10 +65,10 @@ vi.mock("@/composables/useSpeechSynthesis", () => ({
     useSpeechSynthesis: () => speech,
 }));
 
-const AI_VOICES = {
-    en: ["af_heart", "am_puck"],
-    es: ["ef_dora", "em_alex", "em_santa"],
-    fr: ["ff_siwis"],
+const AI_VOICES = { voices: ["woman", "man"], default: "woman" };
+const CHRISTMAS_VOICES = {
+    voices: ["woman", "man", "santa"],
+    default: "santa",
 };
 
 const DEVICE_VOICES = [
@@ -186,91 +184,74 @@ describe("VoiceSettingsForm voices", () => {
 
     describe("with the AI voice on", () => {
         beforeEach(() => {
-            pageProps.aiVoice = { voices: AI_VOICES };
+            localStorage.clear();
+            pageProps.aiVoice = { ...AI_VOICES };
             speech.voices.value = DEVICE_VOICES;
         });
 
-        it("offers only the AI voices for the app locale, with friendly labels", () => {
+        it("offers only the AI voices, the same in every language", async () => {
             const wrapper = mount(VoiceSettingsForm);
 
             expect(voiceIds(wrapper)).toEqual([
-                "ai-voice-af_heart",
-                "ai-voice-am_puck",
+                "ai-voice-woman",
+                "ai-voice-man",
             ]);
             expect(voiceLabels(wrapper)).toEqual([
-                "af_heart",
-                "Puck (playful)",
+                "speech.ai_voice.woman",
+                "speech.ai_voice.man",
             ]);
             expect(wrapper.find("select").exists()).toBe(false);
-        });
-
-        it("switches the list when the app language changes", async () => {
-            const wrapper = mount(VoiceSettingsForm);
 
             pageProps.locale = "es";
             await nextTick();
 
             expect(voiceIds(wrapper)).toEqual([
-                "ai-voice-ef_dora",
-                "ai-voice-em_alex",
-                "ai-voice-em_santa",
+                "ai-voice-woman",
+                "ai-voice-man",
             ]);
         });
 
-        it("checks the saved voice and saves a new pick for the locale", async () => {
-            localStorage.setItem("aiVoice.en", "am_puck");
+        it("checks the saved voice and saves a new pick", async () => {
+            localStorage.setItem("aiVoice.voice", "man");
             const wrapper = mount(VoiceSettingsForm);
 
-            expect(wrapper.find("#ai-voice-am_puck").element.checked).toBe(
-                true
-            );
+            expect(wrapper.find("#ai-voice-man").element.checked).toBe(true);
 
-            await wrapper.find("#ai-voice-af_heart").setValue(true);
+            await wrapper.find("#ai-voice-woman").setValue(true);
 
-            expect(localStorage.getItem("aiVoice.en")).toBe("af_heart");
-            expect(localStorage.getItem("aiVoice.es")).toBeNull();
+            expect(localStorage.getItem("aiVoice.voice")).toBe("woman");
             expect(speech.speak).toHaveBeenCalledWith("speech.voice_changed");
-            expect(wrapper.find("#ai-voice-af_heart").element.checked).toBe(
-                true
-            );
+            expect(wrapper.find("#ai-voice-woman").element.checked).toBe(true);
         });
 
         it("checks the default once the voice list arrives", async () => {
             pageProps.aiVoice = null;
             const wrapper = mount(VoiceSettingsForm);
 
-            pageProps.aiVoice = { voices: AI_VOICES };
+            pageProps.aiVoice = { ...AI_VOICES };
             await nextTick();
 
-            expect(wrapper.find("#ai-voice-af_heart").element.checked).toBe(
-                true
-            );
+            expect(wrapper.find("#ai-voice-woman").element.checked).toBe(true);
         });
 
-        it("checks the default when the saved voice isn't allowed", () => {
-            localStorage.setItem("aiVoice.en", "ff_siwis");
+        it("checks the default when the saved voice isn't offered", () => {
+            localStorage.setItem("aiVoice.voice", "santa");
             const wrapper = mount(VoiceSettingsForm);
 
-            expect(wrapper.find("#ai-voice-af_heart").element.checked).toBe(
-                true
-            );
+            expect(wrapper.find("#ai-voice-woman").element.checked).toBe(true);
         });
 
-        it("checks Santa at Christmas until a voice is saved", async () => {
-            pageProps.aiVoice.seasonal = { en: "am_santa", es: "em_santa" };
-            pageProps.locale = "es";
+        it("offers and checks Santa at Christmas until a voice is saved", async () => {
+            pageProps.aiVoice = { ...CHRISTMAS_VOICES };
             const wrapper = mount(VoiceSettingsForm);
 
-            expect(wrapper.find("#ai-voice-em_santa").element.checked).toBe(
-                true
-            );
+            expect(voiceIds(wrapper)).toContain("ai-voice-santa");
+            expect(wrapper.find("#ai-voice-santa").element.checked).toBe(true);
 
-            await wrapper.find("#ai-voice-ef_dora").setValue(true);
+            await wrapper.find("#ai-voice-man").setValue(true);
 
-            expect(localStorage.getItem("aiVoice.es")).toBe("ef_dora");
-            expect(wrapper.find("#ai-voice-ef_dora").element.checked).toBe(
-                true
-            );
+            expect(localStorage.getItem("aiVoice.voice")).toBe("man");
+            expect(wrapper.find("#ai-voice-man").element.checked).toBe(true);
         });
 
         it("doesn't switch or announce a device voice on Normal", async () => {
@@ -304,7 +285,7 @@ describe("VoiceSettingsForm voices", () => {
             expect(speech.speak).toHaveBeenCalledWith(
                 "speech.voice_sample",
                 null,
-                { aiVoice: "am_puck" }
+                { aiVoice: "man" }
             );
         });
     });

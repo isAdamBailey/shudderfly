@@ -2,7 +2,6 @@
 
 namespace App\Support;
 
-use App\Http\Middleware\HandleInertiaRequests;
 use App\Http\Middleware\SetLocale;
 use App\Jobs\GenerateAiVoiceClip;
 use App\Models\AiVoiceClip;
@@ -30,8 +29,9 @@ class AiVoice
     public const LIVE_SHARE = 0.25;
 
     /**
-     * The flag is on and the provider has a key. Without the key every
-     * request would fail, so the client should not even try.
+     * The flag is on, the provider has a key and some voice has a voice
+     * id. Without them every request would fail, so the client should not
+     * even try.
      *
      * @param  Collection<int, SiteSetting>|null  $settings  every SiteSetting,
      *                                                       when the caller has
@@ -39,7 +39,7 @@ class AiVoice
      */
     public static function enabled(?Collection $settings = null): bool
     {
-        if (! self::configured()) {
+        if (! self::configured() || ClonedVoices::default() === null) {
             return false;
         }
 
@@ -69,31 +69,10 @@ class AiVoice
     }
 
     /**
-     * The current theme's voice for each locale that has one, for people
-     * who never picked a voice (resolveAiVoice() in aiVoice.js).
-     *
-     * @return array<string, string>
-     */
-    public static function seasonalVoices(): array
-    {
-        return config('services.ai_voice.seasonal_voices.'.HandleInertiaRequests::getCurrentTheme()) ?: [];
-    }
-
-    /**
-     * The voice clips for $locale are warmed in: the seasonal one while it
-     * is allowed, as most listeners never pick a voice and hear that, else
-     * null for the locale's default.
-     */
-    public static function warmingVoice(string $locale): ?string
-    {
-        $voice = self::seasonalVoices()[$locale] ?? null;
-
-        return in_array($voice, config("services.ai_voice.voices.{$locale}", []), true) ? $voice : null;
-    }
-
-    /**
      * Queues a clip for each text in every spoken locale, once the current
-     * transaction commits, so the first listener gets it from the cache.
+     * transaction commits, so the first listener gets it from the cache. It
+     * is made in the default voice (Santa during Christmas), which most
+     * listeners hear, as they never pick one.
      * $texts takes a locale for text that is worded differently in each.
      *
      * @param  list<string>|\Closure(string): list<string>  $texts
@@ -104,9 +83,11 @@ class AiVoice
             return;
         }
 
+        $voice = ClonedVoices::default();
+
         foreach (self::spokenLocales() as $locale) {
             foreach ($texts instanceof \Closure ? $texts($locale) : $texts as $text) {
-                GenerateAiVoiceClip::dispatch($text, $locale, self::warmingVoice($locale))->afterCommit();
+                GenerateAiVoiceClip::dispatch($text, $locale, $voice)->afterCommit();
             }
         }
     }

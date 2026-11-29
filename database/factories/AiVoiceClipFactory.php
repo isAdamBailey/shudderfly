@@ -19,8 +19,8 @@ class AiVoiceClipFactory extends Factory
         return [
             'hash' => $hash,
             'locale' => 'en',
-            'voice' => 'af_heart',
-            'model' => 'hexgrad/Kokoro-82M',
+            'voice' => 'woman',
+            'model' => 'ResembleAI/chatterbox-multilingual',
             'speed' => 1,
             'characters' => 100,
             'path' => "ai-voice/en/{$hash}.mp3",

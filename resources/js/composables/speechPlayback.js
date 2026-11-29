@@ -1,6 +1,6 @@
 import { usePage } from "@inertiajs/vue3";
 import {
-    AI_VOICE_MAX_REQUEST_TIMEOUT_MS,
+    AI_VOICE_REQUEST_TIMEOUT_MS,
     aiVoiceEnabled,
     pauseAiVoice,
     playAiVoice,
@@ -49,7 +49,7 @@ let currentUtterance = null;
 // silencing every later phrase. Generous: the longest a clip request may
 // take, plus a few seconds, plus 2.5 characters a second, slower than the
 // slowest playbackRate the AI voice allows (0.25).
-const PHRASE_WATCHDOG_BASE_MS = AI_VOICE_MAX_REQUEST_TIMEOUT_MS + 5000;
+const PHRASE_WATCHDOG_BASE_MS = AI_VOICE_REQUEST_TIMEOUT_MS + 5000;
 const PHRASE_WATCHDOG_MS_PER_CHARACTER = 400;
 
 // Read at speak time, not when queued, so a change made meanwhile applies.

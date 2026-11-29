@@ -104,7 +104,7 @@ describe("useSpeechSynthesis", () => {
         };
 
         beforeEach(() => {
-            pageProps.aiVoice = { voices: { en: ["af_heart"] } };
+            pageProps.aiVoice = { voices: ["woman"], default: "woman" };
             resetAiVoiceMock();
         });
 

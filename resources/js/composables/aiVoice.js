@@ -13,24 +13,11 @@ import { getAppLocaleFromPage } from "@/composables/speechVoice";
 // preservesPitch off and multiplies into playbackRate, the only pitch
 // control an <audio> element has.
 
-// How long to wait for a clip before using the device voice. A new clip
-// takes about 0.6 s plus 9 ms a character to generate (measured on
-// DeepInfra, October 2026: 18 characters in 0.74 s, 110 in 1.6 s), so a
-// fixed wait sent every longer phrase, such as a game intro, to the device
-// voice on its first play. The wait grows with the phrase, up to a cap past
-// which the device voice is quicker; the server still caches the clip.
-const AI_VOICE_BASE_REQUEST_TIMEOUT_MS = 1500;
-const AI_VOICE_TIMEOUT_MS_PER_CHARACTER = 15;
-export const AI_VOICE_MAX_REQUEST_TIMEOUT_MS = 5000;
-
-export function aiVoiceRequestTimeout(phrase) {
-    return Math.min(
-        AI_VOICE_MAX_REQUEST_TIMEOUT_MS,
-        // UTF-16 units: close enough for a wait, and no array to build.
-        AI_VOICE_BASE_REQUEST_TIMEOUT_MS +
-            phrase.length * AI_VOICE_TIMEOUT_MS_PER_CHARACTER
-    );
-}
+// How long to wait for a clip before using the device voice. A cached clip
+// comes back at once; a new one is made on the spot, and if that takes
+// longer the device voice reads the phrase while the server still caches it
+// for the next play.
+export const AI_VOICE_REQUEST_TIMEOUT_MS = 5000;
 
 // Mirrors AiVoiceService::MAX_CHARACTERS: longer text would only get a 422.
 export const AI_VOICE_MAX_CHARACTERS = 2000;
@@ -81,39 +68,51 @@ export function aiVoiceEnabled() {
     return Boolean(usePage().props.aiVoice);
 }
 
-// The voice picked for each app locale is saved separately, so switching
-// language switches voice too: aiVoice.en, aiVoice.es, aiVoice.fr.
-export const AI_VOICE_STORAGE_PREFIX = "aiVoice.";
+// The voice picked (woman, man or santa), one for every language, since
+// each voice is the same speaker in all of them.
+export const AI_VOICE_STORAGE_KEY = "aiVoice.voice";
 
-/**
- * The AI voices allowed for `locale`, from services.ai_voice.voices. The
- * first is the locale's default. Empty when the AI voice is off.
- */
-export function aiVoicesForLocale(locale) {
-    return usePage().props.aiVoice?.voices?.[locale] ?? [];
+// Kokoro picks were saved per locale (aiVoice.en, aiVoice.es, ...). They
+// are cleared, not mapped onto the new voices.
+const KOKORO_PICK = /^aiVoice\.[a-z]{2}$/;
+let kokoroPicksCleared = false;
+
+function clearKokoroPicks() {
+    if (kokoroPicksCleared) {
+        return;
+    }
+    kokoroPicksCleared = true;
+    Object.keys(localStorage)
+        .filter((key) => KOKORO_PICK.test(key))
+        .forEach((key) => localStorage.removeItem(key));
 }
 
 /**
- * The voice to speak `locale` in: the saved choice while it is still
- * allowed, otherwise the seasonal voice for the current theme, otherwise
- * the locale's default. Null when the AI voice is off, so the server picks.
+ * The AI voices anyone may pick now: the Woman and the Man, and Santa
+ * during Christmas. Empty when the AI voice is off.
  */
-export function resolveAiVoice(locale) {
-    const voices = aiVoicesForLocale(locale);
-    const saved = localStorage.getItem(AI_VOICE_STORAGE_PREFIX + locale);
-    if (voices.includes(saved)) {
+export function aiVoices() {
+    return usePage().props.aiVoice?.voices ?? [];
+}
+
+/**
+ * The voice to speak in: the saved pick while it may be picked, otherwise
+ * the default (Santa during Christmas, else the Woman). A Santa pick is kept
+ * outside Christmas, so he speaks again the next one. Null when the AI
+ * voice is off, so the server picks.
+ */
+export function resolveAiVoice() {
+    clearKokoroPicks();
+    const saved = localStorage.getItem(AI_VOICE_STORAGE_KEY);
+    if (aiVoices().includes(saved)) {
         return saved;
     }
 
-    // The current theme's voice (services.ai_voice.seasonal_voices), which
-    // the server also warms clips in. French has no Santa voice.
-    const seasonal = usePage().props.aiVoice?.seasonal?.[locale];
-
-    return voices.includes(seasonal) ? seasonal : voices[0] ?? null;
+    return usePage().props.aiVoice?.default ?? null;
 }
 
-export function saveAiVoice(locale, voice) {
-    localStorage.setItem(AI_VOICE_STORAGE_PREFIX + locale, voice);
+export function saveAiVoice(voice) {
+    localStorage.setItem(AI_VOICE_STORAGE_KEY, voice);
 }
 
 /**
@@ -265,7 +264,7 @@ function waitForClip(request, signal, timeoutMs) {
  * exactly once, when the clip ends, errors, or is stopped. Resolves false
  * on any failure before playback (request error, 429, timeout, playback
  * refused); in that case no callback fires and the caller should use the
- * device voice instead. Without a `voice`, the locale's saved voice is used.
+ * device voice instead. Without a `voice`, the saved voice is used.
  */
 export async function playAiVoice(
     text,
@@ -283,7 +282,7 @@ export async function playAiVoice(
     if (!phrase) {
         return false;
     }
-    const voiceId = voice ?? resolveAiVoice(locale);
+    const voiceId = voice ?? resolveAiVoice();
     const key = clipKey(locale, voiceId, phrase);
 
     stopAiVoice();
@@ -322,16 +321,15 @@ export async function playAiVoice(
 
     let url;
     try {
-        const timeout = aiVoiceRequestTimeout(phrase);
         url = await waitForClip(
             requestClipUrl(
                 key,
                 "ai-voice.speak",
                 { text: phrase, locale, voice: voiceId },
-                timeout
+                AI_VOICE_REQUEST_TIMEOUT_MS
             ),
             controller.signal,
-            timeout
+            AI_VOICE_REQUEST_TIMEOUT_MS
         );
     } catch (error) {
         if (current === clip) {
@@ -389,7 +387,7 @@ export function prefetchAiVoice(text) {
         return Promise.resolve(null);
     }
     const locale = getAppLocaleFromPage(usePage());
-    const voice = resolveAiVoice(locale);
+    const voice = resolveAiVoice();
 
     return requestClipUrl(
         clipKey(locale, voice, phrase),
@@ -454,4 +452,5 @@ export function resetAiVoiceForTests() {
     unavailableUntil = 0;
     consecutiveTimeouts = 0;
     primed = false;
+    kokoroPicksCleared = false;
 }

@@ -28,8 +28,8 @@ class AiVoiceAuditionTest extends TestCase
         $this->dir = sys_get_temp_dir().'/ai-voice-audition-'.uniqid();
         File::ensureDirectoryExists("{$this->dir}/references");
         config([
-            'services.ai_voice.cloned.references' => "{$this->dir}/references",
-            'services.ai_voice.cloned.base_url' => 'https://deepinfra.test/v1',
+            'services.ai_voice.references' => "{$this->dir}/references",
+            'services.ai_voice.base_url' => 'https://deepinfra.test/v1',
         ]);
     }
 
@@ -111,7 +111,7 @@ class AiVoiceAuditionTest extends TestCase
 
     private function fakeChatterbox(): void
     {
-        config(['services.ai_voice.cloned.voices' => ['woman' => 'id-w', 'man' => 'id-m', 'santa' => 'id-s']]);
+        config(['services.ai_voice.voices' => ['woman' => 'id-w', 'man' => 'id-m', 'santa' => 'id-s']]);
         Http::fake(['deepinfra.test/v1/inference/*' => fn (Request $request) => Http::response([
             'audio' => 'data:audio/mpeg;base64,'.base64_encode("MP3:{$request['voice_id']}:{$request['language_id']}"),
         ])]);
@@ -175,7 +175,7 @@ class AiVoiceAuditionTest extends TestCase
 
     public function test_audition_reports_a_failed_sample_and_still_writes_the_rest(): void
     {
-        config(['services.ai_voice.cloned.voices' => ['woman' => 'id-w', 'man' => 'id-m', 'santa' => 'id-s']]);
+        config(['services.ai_voice.voices' => ['woman' => 'id-w', 'man' => 'id-m', 'santa' => 'id-s']]);
         Http::fake(['deepinfra.test/v1/inference/*' => fn (Request $request) => $request['language_id'] === 'fr'
             ? Http::response('busy', 429)
             : Http::response(['audio' => base64_encode('MP3')])]);
@@ -192,7 +192,7 @@ class AiVoiceAuditionTest extends TestCase
     public function test_audition_refuses_a_voice_that_has_not_been_cloned(): void
     {
         Http::fake();
-        config(['services.ai_voice.cloned.voices.santa' => '']);
+        config(['services.ai_voice.voices.santa' => '']);
 
         $this->artisan('ai-voice:audition', ['voice' => ['santa'], '--out' => "{$this->dir}/samples"])
             ->expectsOutputToContain('AI_VOICE_SANTA')

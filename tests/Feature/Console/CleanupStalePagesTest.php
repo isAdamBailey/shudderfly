@@ -189,13 +189,13 @@ class CleanupStalePagesTest extends TestCase
             $usage = $mail->report['aiVoice'];
             $this->assertSame(2, $usage['clips']);
             $this->assertSame(500000, $usage['characters']);
-            $this->assertEqualsWithDelta(0.31, $usage['cost'], 0.0001);
+            $this->assertEqualsWithDelta(0.50, $usage['cost'], 0.0001);
             // 9 plays across 3 clips: 6 of them came from the cache.
             $this->assertEqualsWithDelta(6 / 9, $usage['hitRate'], 0.0001);
 
             $mail->assertSeeInHtml(__('messages.ai_voice.usage_heading'));
             $mail->assertSeeInHtml('500,000');
-            $mail->assertSeeInHtml('$0.31');
+            $mail->assertSeeInHtml('$0.50');
             $mail->assertSeeInHtml('66.7%');
 
             return true;

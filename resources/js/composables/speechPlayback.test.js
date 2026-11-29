@@ -74,7 +74,7 @@ describe("speechPlayback", () => {
 
     describe("with the AI voice on", () => {
         beforeEach(() => {
-            pageProps.aiVoice = { voices: { en: ["af_heart"] } };
+            pageProps.aiVoice = { voices: ["woman"], default: "woman" };
         });
 
         it("plays a preview in the AI voice it is given", async () => {
@@ -234,7 +234,7 @@ describe("speechPlayback", () => {
 
     describe("primeSpeech", () => {
         it("primes the AI voice too when it's on", () => {
-            pageProps.aiVoice = { voices: { en: ["af_heart"] } };
+            pageProps.aiVoice = { voices: ["woman"], default: "woman" };
 
             primeSpeech();
 

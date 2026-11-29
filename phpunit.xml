@@ -41,7 +41,11 @@
     <env name="AI_PROVIDER" value="huggingface"/>
     <!-- Tests fake the TTS provider with Http::fake(); never send a real key -->
     <env name="AI_VOICE_API_KEY" value="testing" force="true"/>
-    <env name="AI_VOICE_ENDPOINT" value="https://ai-voice.test/v1/audio/speech" force="true"/>
+    <env name="AI_VOICE_BASE_URL" value="https://ai-voice.test/v1" force="true"/>
+    <!-- Stand-in voice ids, so a developer's real ones never reach a test -->
+    <env name="AI_VOICE_WOMAN" value="woman-id" force="true"/>
+    <env name="AI_VOICE_MAN" value="man-id" force="true"/>
+    <env name="AI_VOICE_SANTA" value="santa-id" force="true"/>
   </php>
   <source>
     <include>
