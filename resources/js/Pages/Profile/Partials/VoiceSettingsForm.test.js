@@ -30,7 +30,7 @@ vi.mock("@/composables/aiVoice", async () =>
 
 vi.mock("@/composables/useTranslations", () => ({
     useTranslations: () => ({
-        t: (key) => key,
+        t: (key, { name } = {}) => (name ? `${key}(${name})` : key),
     }),
 }));
 
@@ -69,6 +69,12 @@ const AI_VOICES = { voices: ["woman", "man"], default: "woman" };
 const CHRISTMAS_VOICES = {
     voices: ["woman", "man", "santa"],
     default: "santa",
+};
+
+const WITH_ADDED_VOICE = {
+    voices: ["woman", "man", "added-1"],
+    default: "woman",
+    names: { "added-1": "Grandma" },
 };
 
 const DEVICE_VOICES = [
@@ -220,7 +226,9 @@ describe("VoiceSettingsForm voices", () => {
             await wrapper.find("#ai-voice-woman").setValue(true);
 
             expect(localStorage.getItem("aiVoice.voice")).toBe("woman");
-            expect(speech.speak).toHaveBeenCalledWith("speech.voice_changed");
+            expect(speech.speak).toHaveBeenCalledWith(
+                "speech.voice_changed(speech.ai_voice.woman)"
+            );
             expect(wrapper.find("#ai-voice-woman").element.checked).toBe(true);
         });
 
@@ -252,6 +260,93 @@ describe("VoiceSettingsForm voices", () => {
 
             expect(localStorage.getItem("aiVoice.voice")).toBe("man");
             expect(wrapper.find("#ai-voice-man").element.checked).toBe(true);
+        });
+
+        describe("an added voice", () => {
+            beforeEach(() => {
+                pageProps.aiVoice = { ...WITH_ADDED_VOICE };
+            });
+
+            it("is offered after the built-in ones by its name, in every language", async () => {
+                const labels = [
+                    "speech.ai_voice.woman",
+                    "speech.ai_voice.man",
+                    "Grandma",
+                ];
+                const wrapper = mount(VoiceSettingsForm);
+
+                expect(voiceLabels(wrapper)).toEqual(labels);
+                expect(wrapper.find("#ai-voice-woman").element.checked).toBe(
+                    true
+                );
+
+                pageProps.locale = "fr";
+                await nextTick();
+
+                expect(voiceLabels(wrapper)).toEqual(labels);
+            });
+
+            it("is saved by its key and announced by its name", async () => {
+                const wrapper = mount(VoiceSettingsForm);
+
+                await wrapper.find("#ai-voice-added-1").setValue(true);
+
+                expect(localStorage.getItem("aiVoice.voice")).toBe("added-1");
+                expect(speech.speak).toHaveBeenCalledWith(
+                    "speech.voice_changed(Grandma)"
+                );
+            });
+
+            it("is previewed with the sample line", async () => {
+                const wrapper = mount(VoiceSettingsForm);
+                const preview = wrapper.find(
+                    '[aria-label="speech.preview_voice(Grandma)"]'
+                );
+
+                await preview.trigger("click");
+
+                expect(speech.speak).toHaveBeenCalledWith(
+                    "speech.voice_sample",
+                    null,
+                    { aiVoice: "added-1" }
+                );
+            });
+
+            it("shows a new name without losing the pick", async () => {
+                localStorage.setItem("aiVoice.voice", "added-1");
+                const wrapper = mount(VoiceSettingsForm);
+
+                pageProps.aiVoice = {
+                    ...WITH_ADDED_VOICE,
+                    names: { "added-1": "Nana" },
+                };
+                await nextTick();
+
+                expect(voiceLabels(wrapper)).toContain("Nana");
+                expect(wrapper.find("#ai-voice-added-1").element.checked).toBe(
+                    true
+                );
+            });
+
+            it("gives way to the default when it is gone, until it is back", async () => {
+                localStorage.setItem("aiVoice.voice", "added-1");
+                const wrapper = mount(VoiceSettingsForm);
+
+                pageProps.aiVoice = { ...AI_VOICES, names: {} };
+                await nextTick();
+
+                expect(voiceIds(wrapper)).not.toContain("ai-voice-added-1");
+                expect(wrapper.find("#ai-voice-woman").element.checked).toBe(
+                    true
+                );
+
+                pageProps.aiVoice = { ...WITH_ADDED_VOICE };
+                await nextTick();
+
+                expect(wrapper.find("#ai-voice-added-1").element.checked).toBe(
+                    true
+                );
+            });
         });
 
         it("doesn't switch or announce a device voice on Normal", async () => {

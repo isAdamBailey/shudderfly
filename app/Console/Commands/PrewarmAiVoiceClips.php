@@ -27,7 +27,7 @@ class PrewarmAiVoiceClips extends Command
 
     protected $signature = 'ai-voice:prewarm
         {--locale=* : Locales to warm (default: en plus every locale a user has picked)}
-        {--voice= : woman, man or santa, Santa only during Christmas (default: the default voice, Santa during Christmas)}
+        {--voice= : woman, man, santa (only during Christmas) or the key of an added voice on offer (default: the default voice, Santa during Christmas)}
         {--source=* : ui, games, books and/or songs (default: all)}
         {--dry-run : Report how many clips would be made and their cost, without making them}
         {--sync : Make the clips now instead of queueing them}';

@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Jobs\GenerateAiVoiceClip;
+use App\Models\AddedVoice;
 use App\Models\AiVoiceClip;
 use App\Models\Book;
 use App\Models\SiteSetting;
@@ -131,6 +132,56 @@ class AiVoicePrewarmTest extends TestCase
             ['santa', 'woman', 'man'],
             $this->queuedJobs()->where('text', $sample)->pluck('voice')->all(),
         );
+    }
+
+    public function test_an_added_voice_on_offer_gets_the_voice_sample_and_nothing_else(): void
+    {
+        Queue::fake();
+        $this->book('Bluey');
+        $offered = AddedVoice::factory()->offered()->create();
+        AddedVoice::factory()->create();
+
+        $this->artisan('ai-voice:prewarm', ['--locale' => ['en', 'es', 'fr']])->assertSuccessful();
+
+        foreach (['en', 'es', 'fr'] as $locale) {
+            $sample = __('messages.speech.voice_sample', [], $locale);
+
+            $this->assertEqualsCanonicalizing(
+                ['woman', 'man', $offered->key],
+                $this->queuedJobs()->where('locale', $locale)->where('text', $sample)->pluck('voice')->all(),
+            );
+        }
+        $this->assertCount(3, $this->queuedJobs()->where('voice', $offered->key));
+        $this->assertSame(['woman'], $this->queuedJobs()->where('text', 'Bluey')->pluck('voice')->unique()->all());
+    }
+
+    public function test_the_voice_option_takes_an_added_voice_only_while_offered(): void
+    {
+        Queue::fake();
+        $this->book('Bluey');
+        $voice = AddedVoice::factory()->create();
+
+        $this->artisan('ai-voice:prewarm', ['--source' => ['books'], '--voice' => $voice->key])
+            ->expectsOutputToContain("Unknown --voice: {$voice->key}")
+            ->assertFailed();
+        Queue::assertNothingPushed();
+
+        $voice->update(['offered' => true]);
+        $this->artisan('ai-voice:prewarm', ['--source' => ['books'], '--voice' => $voice->key])->assertSuccessful();
+
+        $this->assertSame([$voice->key], $this->queuedJobs()->pluck('voice')->all());
+    }
+
+    public function test_a_prewarmed_sample_is_made_in_the_added_voice(): void
+    {
+        Http::fake(['ai-voice.test/*' => Http::response('ID3-fake', 200, ['Content-Type' => 'audio/mpeg'])]);
+        $voice = AddedVoice::factory()->offered()->create();
+        $sample = __('messages.speech.voice_sample');
+
+        $this->artisan('ai-voice:prewarm', ['--source' => ['ui'], '--locale' => ['en'], '--sync' => true])->assertSuccessful();
+
+        Http::assertSent(fn ($request) => $request['voice_id'] === $voice->voice_id && $request['text'] === $sample);
+        $this->assertTrue(AiVoiceClip::where('hash', AiVoiceService::hashFor($sample, 'en', $voice->voice_id))->exists());
     }
 
     public function test_the_voice_option_is_used_in_every_language(): void
