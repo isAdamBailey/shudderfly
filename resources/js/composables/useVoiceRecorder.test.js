@@ -82,6 +82,20 @@ describe("useVoiceRecorder", () => {
         delete navigator.mediaDevices;
     });
 
+    it("keeps the last clip when stopped while waiting for the microphone", async () => {
+        const { recorder } = setup();
+        await recorder.start();
+        recorder.stop();
+        const clip = recorder.clip.value;
+
+        const waiting = recorder.start();
+        recorder.stop();
+        await waiting;
+        expect(recorder.state.value).toBe("recorded");
+        expect(recorder.clip.value).toBe(clip);
+        expect(track.stop).toHaveBeenCalledTimes(2);
+    });
+
     it("records, stops on tap, and leaves a clip to preview", async () => {
         const { recorder } = setup();
 

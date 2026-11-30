@@ -20,7 +20,7 @@ use RuntimeException;
 use Throwable;
 
 /**
- * Admins adding, listening to, offering and removing voices (issue #237).
+ * Super admins adding, listening to, offering and removing voices (issue #237).
  * Works while ai_voice_enabled is off, so a voice can be prepared first, but
  * not without a provider key.
  */
@@ -97,12 +97,12 @@ class AddedVoiceController extends Controller
             $this->refuseUnless($make || $discard);
 
             $voice->discard_failed = false;
+            // Or two presses would both find it stuck.
+            $voice->updated_at = now();
 
             if ($make) {
                 $voice->status = AddedVoice::MAKING;
                 $voice->failure = null;
-                // Or two presses would both find it stuck.
-                $voice->updated_at = now();
             }
         });
 
@@ -185,9 +185,12 @@ class AddedVoiceController extends Controller
             'failure' => $voice->failure ? __("messages.ai_voice.added.failure.{$voice->failure}") : null,
             'offered' => $voice->offered,
             'canOffer' => $voice->voice_id !== null,
+            'canReplace' => $voice->canReplace(),
+            'canRetry' => $voice->canRetry(),
             // The take to accept, once there is one to listen to.
             'replacement' => $voice->hasReplacement() ? $voice->pending_take : null,
-            'notRemoved' => $voice->discard_failed,
+            'inProgress' => $voice->inProgress(),
+            'notRemoved' => $voice->notRemoved(),
             'audio' => [
                 'live' => $voice->take ? $this->audioUrls($voice, $voice->take) : null,
                 'pending' => $voice->hasReplacement() ? $this->audioUrls($voice, $voice->pending_take) : null,
