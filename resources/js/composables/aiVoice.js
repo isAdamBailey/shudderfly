@@ -68,8 +68,8 @@ export function aiVoiceEnabled() {
     return Boolean(usePage().props.aiVoice);
 }
 
-// The voice picked (woman, man or santa), one for every language, since
-// each voice is the same speaker in all of them.
+// The voice picked (woman, man, santa or an added voice's key), one for
+// every language, since each voice is the same speaker in all of them.
 export const AI_VOICE_STORAGE_KEY = "aiVoice.voice";
 
 // Kokoro picks were saved per locale (aiVoice.en, aiVoice.es, ...). They
@@ -88,8 +88,8 @@ function clearKokoroPicks() {
 }
 
 /**
- * The AI voices anyone may pick now: the Woman and the Man, and Santa
- * during Christmas. Empty when the AI voice is off.
+ * The AI voices anyone may pick now: the Woman and the Man, Santa during
+ * Christmas, then the added voices on offer. Empty when the AI voice is off.
  */
 export function aiVoices() {
     return usePage().props.aiVoice?.voices ?? [];
@@ -98,7 +98,8 @@ export function aiVoices() {
 /**
  * The voice to speak in: the saved pick while it may be picked, otherwise
  * the default (Santa during Christmas, else the Woman). A Santa pick is kept
- * outside Christmas, so he speaks again the next one. Null when the AI
+ * outside Christmas, and an added voice's while it isn't offered, so they
+ * speak again once they can be picked. Null when the AI
  * voice is off, so the server picks.
  */
 export function resolveAiVoice() {

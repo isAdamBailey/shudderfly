@@ -124,8 +124,10 @@ watch(aiVoices, () => {
     selectedAiVoice.value = resolveAiVoice();
 });
 
+// An added voice by the name it was given, the same in every language; a
+// built-in one by translation.
 function aiVoiceLabel(voice) {
-    return t(`speech.ai_voice.${voice}`);
+    return page.props.aiVoice?.names?.[voice] ?? t(`speech.ai_voice.${voice}`);
 }
 
 function setAiVoice(voice) {
@@ -350,7 +352,7 @@ function alertVoices() {
             >
                 <label
                     :for="option.id"
-                    class="flex flex-1 items-center gap-3 min-h-11 px-2 rounded-md cursor-pointer dark:text-white font-bold text-lg hover:bg-gray-100 dark:hover:bg-gray-700/50 transition-colors"
+                    class="flex flex-1 min-w-0 items-center gap-3 min-h-11 px-2 rounded-md cursor-pointer dark:text-white font-bold text-lg hover:bg-gray-100 dark:hover:bg-gray-700/50 transition-colors"
                 >
                     <input
                         :id="option.id"
@@ -358,10 +360,10 @@ function alertVoices() {
                         name="voice"
                         :checked="option.checked"
                         :disabled="speaking"
-                        class="h-5 w-5 accent-blue-600 dark:accent-blue-500"
+                        class="h-5 w-5 shrink-0 accent-blue-600 dark:accent-blue-500"
                         @change="option.select()"
                     />
-                    {{ option.label }}
+                    <span class="min-w-0 break-words">{{ option.label }}</span>
                 </label>
                 <SpeakButton
                     :aria-label="

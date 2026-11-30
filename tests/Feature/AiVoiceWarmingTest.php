@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Jobs\GenerateAiVoiceClip;
 use App\Jobs\StoreImage;
+use App\Models\AddedVoice;
 use App\Models\AiVoiceClip;
 use App\Models\Book;
 use App\Models\Page;
@@ -75,6 +76,18 @@ class AiVoiceWarmingTest extends TestCase
             ['en:santa', 'es:santa', 'fr:santa'],
             $this->jobsFor('Ho ho ho')->map(fn ($job) => "{$job->locale}:{$job->voice}")->all(),
         );
+    }
+
+    public function test_an_added_voice_on_offer_warms_nothing_but_the_default(): void
+    {
+        AddedVoice::factory()->offered()->create();
+
+        Page::factory()->create(['content' => '<p>Hello there</p>']);
+        config(['app.force_theme' => 'christmas']);
+        Page::factory()->create(['content' => '<p>Ho ho ho</p>']);
+
+        $this->assertSame(['woman'], $this->jobsFor('Hello there')->pluck('voice')->all());
+        $this->assertSame(['santa'], $this->jobsFor('Ho ho ho')->pluck('voice')->all());
     }
 
     public function test_a_stored_weekly_overview_warms_what_its_owner_and_everyone_else_hear(): void

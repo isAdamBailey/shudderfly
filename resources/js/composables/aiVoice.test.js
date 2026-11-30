@@ -489,6 +489,33 @@ describe("aiVoice", () => {
 
             expect(resolveAiVoice()).toBe("santa");
         });
+
+        it("speaks in a picked added voice in every language, through Christmas too", async () => {
+            respondWith();
+            withVoices(["woman", "man", "added-1"], "woman");
+            expect(resolveAiVoice()).toBe("woman");
+
+            saveAiVoice("added-1");
+            await playAiVoice("Hi", { locale: "en" });
+            withVoices(["woman", "man", "santa", "added-1"], "santa");
+            await playAiVoice("Salut", { locale: "fr" });
+
+            expect(axios.post.mock.calls.map(([, body]) => body.voice)).toEqual(
+                ["added-1", "added-1"]
+            );
+        });
+
+        it("speaks in the default while a picked added voice isn't offered", () => {
+            withVoices(["woman", "man", "added-1"], "woman");
+            saveAiVoice("added-1");
+            withVoices(["woman", "man"], "woman");
+
+            expect(resolveAiVoice()).toBe("woman");
+
+            withVoices(["woman", "man", "added-1"], "woman");
+
+            expect(resolveAiVoice()).toBe("added-1");
+        });
     });
 
     describe("prefetch", () => {
