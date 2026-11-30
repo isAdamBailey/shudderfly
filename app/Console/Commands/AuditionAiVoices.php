@@ -3,7 +3,6 @@
 namespace App\Console\Commands;
 
 use App\Console\Commands\Concerns\PicksClonedVoices;
-use App\Services\AiVoiceService;
 use App\Services\ClonedVoiceClient;
 use App\Support\ClonedVoices;
 use Illuminate\Console\Command;
@@ -17,14 +16,6 @@ use Illuminate\Support\Facades\File;
 class AuditionAiVoices extends Command
 {
     use PicksClonedVoices;
-
-    // The same story line in each language: a statement, an exclamation and
-    // a question, so flat delivery or a foreign accent is easy to hear.
-    private const SAMPLES = [
-        'en' => 'Once upon a time, a little dog found a giant cookie under the kitchen table. Wow! Do you think he can carry it all the way home?',
-        'es' => 'Había una vez un perrito que encontró una galleta gigante debajo de la mesa de la cocina. ¡Guau! ¿Crees que podrá llevarla hasta su casa?',
-        'fr' => "Il était une fois un petit chien qui trouva un biscuit géant sous la table de la cuisine. Ouah ! Penses-tu qu'il pourra le rapporter jusqu'à la maison ?",
-    ];
 
     // What DeepInfra accepts for each rendition setting.
     private const RANGES = [
@@ -51,9 +42,9 @@ class AuditionAiVoices extends Command
             return Command::FAILURE;
         }
 
-        $locales = $this->option('locale') ?: array_keys(self::SAMPLES);
+        $locales = $this->option('locale') ?: array_keys(ClonedVoices::AUDITION_LINES);
 
-        if ($badLocales = array_diff($locales, array_keys(self::SAMPLES))) {
+        if ($badLocales = array_diff($locales, array_keys(ClonedVoices::AUDITION_LINES))) {
             $this->error('No sample for locale: '.implode(', ', $badLocales).'.');
 
             return Command::FAILURE;
@@ -87,8 +78,7 @@ class AuditionAiVoices extends Command
                 $started = microtime(true);
 
                 try {
-                    $response = $client->speak(self::SAMPLES[$locale], $locale, ClonedVoices::voiceId($voice), $rendition)->throw();
-                    File::put($path, AiVoiceService::extractAudio($response) ?: throw new \RuntimeException('no audio in the reply'));
+                    File::put($path, $client->audition($locale, ClonedVoices::voiceId($voice), $rendition));
                 } catch (\Exception $exception) {
                     $failed = true;
                     $path = 'failed: '.mb_substr($exception->getMessage(), 0, 120);

@@ -9,8 +9,24 @@ The site's own read-aloud, spoken by one expressive model, in place of the devic
 _Avoid_: TTS, Kokoro, expressive voice (when meaning the feature)
 
 **Voice**:
-One speaker of the AI voice (the Woman, the Man, or Santa), who sounds like the same person in every language the site speaks.
+One speaker of the AI voice, who sounds like the same person in every language the site speaks. The Woman, the Man and Santa are built in; the rest are added voices.
 _Avoid_: preset, clone, speaker id
+
+**Added voice**:
+A voice an admin made from a recording of someone who agreed to it. Nobody else hears it until an admin offers it, and it is only ever one more choice, never in place of a built-in default.
+_Avoid_: custom voice, cloned voice (every voice is cloned), user voice
+
+**Sample**:
+The recording an added voice is made from, kept privately for as long as the voice exists.
+_Avoid_: upload, training data, reference (the built-in voices' committed recordings)
+
+**Take**:
+One sample of an added voice with what was made from it. A replacement is a new take, which waits until an admin accepts it.
+_Avoid_: version, revision
+
+**Audition clip**:
+The same story line spoken in a voice in one language, for an admin to judge it by. It isn't a clip: it is never in the clip cache or the daily limit.
+_Avoid_: preview, demo
 
 **Santa**:
 The Christmas voice: during the Christmas theme anyone may pick him, and he speaks for anyone who never picked a voice.
