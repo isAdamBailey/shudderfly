@@ -113,10 +113,15 @@ class HandleInertiaRequests extends Middleware
             'locale' => app()->getLocale(),
             // POST /ai-voice is for signed-in users only, so guests get no
             // gate and speak with the device voice. The voices anyone may
-            // pick now, and who speaks for anyone who never picked
-            // (resolveAiVoice() in aiVoice.js).
-            'aiVoice' => $request->user() && AiVoice::enabled($siteSettings)
-                ? ['voices' => ClonedVoices::available(), 'default' => ClonedVoices::default()]
+            // pick now, who speaks for anyone who never picked
+            // (resolveAiVoice() in aiVoice.js), and what the added
+            // voices among them are called.
+            'aiVoice' => fn () => $request->user() && AiVoice::enabled($siteSettings)
+                ? [
+                    'voices' => ClonedVoices::available(),
+                    'default' => ClonedVoices::default(),
+                    'names' => (object) ClonedVoices::addedNames(),
+                ]
                 : null,
             'collageMaxPages' => (int) config('collage.max_pages'),
             'voiceClipMaxSeconds' => (int) config('voice_messages.max_seconds'),

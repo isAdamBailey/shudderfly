@@ -32,24 +32,25 @@ class AiProviderAlertService
      * @param  string|null  $context  What failed and what to do about it, for
      *                                the email body; null keeps the default
      *                                media description / weekly overview text.
+     * @return bool whether it looked like that, emailed or not
      */
-    public function alertIfQuotaExceeded(string $provider, Response $response, ?string $context = null): void
+    public function alertIfQuotaExceeded(string $provider, Response $response, ?string $context = null): bool
     {
         if (! $this->looksLikeQuotaExceeded($response)) {
-            return;
+            return false;
         }
 
         $recipients = SuperAdmins::recipients();
 
         if ($recipients->isEmpty()) {
-            return;
+            return true;
         }
 
         // Checked only once recipients are confirmed to exist: reserving the
         // debounce slot before that would silently swallow the next 24h of
         // alerts if the failure recurred before any super admin was added.
         if (! Cache::add("ai-provider-quota-alert:{$provider}", true, now()->addHours(self::ALERT_TTL_HOURS))) {
-            return;
+            return true;
         }
 
         foreach ($recipients as $recipient) {
@@ -61,6 +62,8 @@ class AiProviderAlertService
                 report($exception);
             }
         }
+
+        return true;
     }
 
     private function looksLikeQuotaExceeded(Response $response): bool

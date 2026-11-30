@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\AddedVoiceController;
 use App\Http\Controllers\AdminController;
 use App\Http\Controllers\AiVoiceController;
 use App\Http\Controllers\BookController;
@@ -21,6 +22,7 @@ use App\Http\Controllers\UnblockRequestController;
 use App\Http\Controllers\UserController;
 use App\Http\Controllers\WorldClockController;
 use App\Http\Controllers\YouTubeProxyController;
+use App\Support\ClonedVoices;
 use Illuminate\Foundation\Application;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
@@ -204,6 +206,32 @@ Route::middleware('auth')->group(function () {
 
         Route::put('/admin/permissions', [AdminController::class, 'update'])->name('admin.permissions');
         Route::delete('/admin', [AdminController::class, 'destroy'])->name('admin.destroy');
+
+        // Throttles with a prefix of their own: without one, every route's
+        // counts share one tally per user, and the screen polls the list.
+        Route::prefix('/admin/voices')->name('admin.added-voices.')->group(function () {
+            Route::middleware('throttle:120,1,added-voices')->group(function () {
+                Route::get('/', [AddedVoiceController::class, 'index'])->name('index');
+                Route::get('/{voice}/audio/{take}/{clip}', [AddedVoiceController::class, 'audio'])
+                    ->whereIn('clip', ['sample', ...array_keys(ClonedVoices::AUDITION_LINES)])
+                    ->name('audio');
+            });
+
+            // These send a recording to the provider, and are billed.
+            Route::middleware('throttle:10,1,added-voices-make')->group(function () {
+                Route::post('/', [AddedVoiceController::class, 'store'])->name('store');
+                Route::post('/{voice}/sample', [AddedVoiceController::class, 'replace'])->name('replace');
+                Route::post('/{voice}/retry', [AddedVoiceController::class, 'retry'])->name('retry');
+            });
+
+            Route::middleware('throttle:30,1,added-voices-change')->group(function () {
+                Route::post('/{voice}/accept', [AddedVoiceController::class, 'accept'])->name('accept');
+                Route::patch('/{voice}', [AddedVoiceController::class, 'rename'])->name('rename');
+                Route::put('/{voice}/offer', [AddedVoiceController::class, 'offer'])->name('offer');
+                Route::delete('/{voice}/offer', [AddedVoiceController::class, 'stopOffering'])->name('stop-offering');
+                Route::delete('/{voice}', [AddedVoiceController::class, 'destroy'])->name('destroy');
+            });
+        });
 
         Route::put('/settings', [SettingsController::class, 'update'])->name('settings.update');
 
