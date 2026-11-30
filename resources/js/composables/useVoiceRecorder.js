@@ -60,6 +60,7 @@ export function useVoiceRecorder({ maxSeconds = 60 } = {}) {
     // twice, and closing the builder meanwhile mustn't start recording.
     let starting = false;
     let unmounted = false;
+    let cancelled = false;
 
     const releaseMic = () => {
         clearInterval(ticker);
@@ -76,11 +77,13 @@ export function useVoiceRecorder({ maxSeconds = 60 } = {}) {
     };
 
     const stop = () => {
+        if (starting) cancelled = true;
         if (recorder?.state === "recording") recorder.stop();
     };
 
     const start = async () => {
         error.value = null;
+        cancelled = false;
         if (starting || state.value === "recording") return;
 
         if (
@@ -106,7 +109,7 @@ export function useVoiceRecorder({ maxSeconds = 60 } = {}) {
         } finally {
             starting = false;
         }
-        if (unmounted) {
+        if (unmounted || cancelled) {
             releaseMic();
             return;
         }

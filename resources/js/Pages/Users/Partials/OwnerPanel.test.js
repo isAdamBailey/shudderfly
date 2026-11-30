@@ -3,11 +3,15 @@ import { mount } from "@vue/test-utils";
 import { describe, expect, it, vi } from "vitest";
 
 const mockCanAdmin = vi.hoisted(() => vi.fn(() => false));
+const mockCanSuperAdmin = vi.hoisted(() => vi.fn(() => false));
 
 vi.mock("@/composables/permissions", () => ({
     usePermissions: () => ({
         get canAdmin() {
             return mockCanAdmin();
+        },
+        get canSuperAdmin() {
+            return mockCanSuperAdmin();
         },
     }),
 }));
@@ -45,6 +49,12 @@ vi.mock("@/Pages/Profile/Partials/SettingsForm.vue", () => ({
         name: "SettingsForm",
         template: "<div class='settings-form' />",
         props: ["settings"],
+    },
+}));
+vi.mock("@/Pages/Profile/Partials/AddedVoicesForm.vue", () => ({
+    default: {
+        name: "AddedVoicesForm",
+        template: "<div class='added-voices-form' />",
     },
 }));
 
@@ -85,6 +95,23 @@ describe("OwnerPanel", () => {
         expect(wrapper.findComponent({ name: "SettingsForm" }).exists()).toBe(
             true
         );
+    });
+
+    it("shows added voices to super admins only, and loads them once opened", async () => {
+        mockCanAdmin.mockReturnValueOnce(true);
+        expect(mount(OwnerPanel).text()).not.toContain("ai_voice.added.title");
+
+        mockCanAdmin.mockReturnValueOnce(true);
+        mockCanSuperAdmin.mockReturnValueOnce(true);
+        const wrapper = mount(OwnerPanel);
+        const form = () => wrapper.findComponent({ name: "AddedVoicesForm" });
+        expect(form().exists()).toBe(false);
+
+        await wrapper
+            .findAll("button")
+            .find((button) => button.text() === "ai_voice.added.title")
+            .trigger("click");
+        expect(form().exists()).toBe(true);
     });
 
     it("does not render a New Book accordion (the New Book button lives on the Books page)", () => {

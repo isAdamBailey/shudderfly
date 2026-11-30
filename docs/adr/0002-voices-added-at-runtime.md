@@ -1,6 +1,6 @@
 # Voices can be added at runtime, with their recordings in private storage
 
-ADR 0001 has three voices, each made from a recording committed to the repo with its DeepInfra id in `.env`. An admin can now add a voice from the site by giving it a sample. Its recording can't be committed by a running site, and a family member's recording shouldn't be in the repo, so added voices are rows in `added_voices` and their samples are kept in S3 with private visibility.
+ADR 0001 has three voices, each made from a recording committed to the repo with its DeepInfra id in `.env`. A super admin can now add a voice from the site by giving it a sample. Its recording can't be committed by a running site, and a family member's recording shouldn't be in the repo, so added voices are rows in `added_voices` and their samples are kept in S3 with private visibility.
 
 This amends ADR 0001's "committed to the repo" for added voices only. The Woman, the Man and Santa are unchanged, and so is the rule that the AI voice uses exactly one model.
 

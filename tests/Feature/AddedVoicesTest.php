@@ -51,7 +51,7 @@ class AddedVoicesTest extends TestCase
         Storage::fake('s3');
         SiteSetting::where('key', AiVoice::SETTING_KEY)->update(['value' => '1']);
         $this->admin = User::factory()->create();
-        $this->admin->givePermissionTo('admin');
+        $this->admin->givePermissionTo(['admin', 'super admin']);
         $this->actingAs($this->admin);
         $this->fakeAudio();
     }
@@ -149,13 +149,15 @@ class AddedVoicesTest extends TestCase
 
     // Who may
 
-    public function test_only_admins_can_reach_any_of_it(): void
+    public function test_only_super_admins_can_reach_any_of_it(): void
     {
         $this->fakeProvider();
         $voice = AddedVoice::factory()->create();
         Storage::disk('s3')->put(AddedVoice::auditionPath($voice->key, $voice->take, 'en'), 'MP3');
         $editor = User::factory()->create();
         $editor->givePermissionTo('edit pages');
+        $admin = User::factory()->create();
+        $admin->givePermissionTo('admin');
 
         $requests = [
             ['get', route('admin.added-voices.index')],
@@ -173,6 +175,7 @@ class AddedVoicesTest extends TestCase
 
         foreach ($requests as [$method, $url]) {
             $this->actingAs($editor)->json($method, $url)->assertForbidden();
+            $this->actingAs($admin)->json($method, $url)->assertForbidden();
         }
 
         auth()->logout();
@@ -490,11 +493,40 @@ class AddedVoicesTest extends TestCase
         $voice = AddedVoice::sole();
         $this->postJson(route('admin.added-voices.retry', $voice))->assertConflict();
 
+        $this->getJson(route('admin.added-voices.index'))->assertJsonPath('voices.0.canRetry', false)->assertJsonPath('voices.0.canReplace', false);
+
         $this->travel(61)->minutes();
-        $this->postJson(route('admin.added-voices.retry', $voice))->assertOk();
+        $this->getJson(route('admin.added-voices.index'))->assertJsonPath('voices.0.canRetry', true);
+        $this->postJson(route('admin.added-voices.retry', $voice))->assertOk()->assertJsonPath('voice.canRetry', false);
         $this->postJson(route('admin.added-voices.retry', $voice))->assertConflict();
 
         Queue::assertPushed(MakeAddedVoice::class, 2);
+
+        $this->deleteJson(route('admin.added-voices.destroy', $voice))->assertJsonPath('voice.canRetry', false)->assertJsonPath('voice.inProgress', true);
+        $this->travel(61)->minutes();
+        $this->getJson(route('admin.added-voices.index'))->assertJsonPath('voices.0.canRetry', true)->assertJsonPath('voices.0.inProgress', false);
+        $this->postJson(route('admin.added-voices.retry', $voice))->assertJsonPath('voice.canRetry', false)->assertJsonPath('voice.inProgress', true);
+    }
+
+    public function test_only_a_voice_with_something_left_to_delete_says_so(): void
+    {
+        Queue::fake();
+        $left = ['discarded' => [['take' => 'old', 'voice_id' => 'old-id']]];
+        $voice = AddedVoice::factory()->create(['discard_failed' => true]);
+        $shown = fn () => $this->getJson(route('admin.added-voices.index'))->json('voices.0');
+
+        $this->assertSame([false, false, false], [$shown()['notRemoved'], $shown()['canRetry'], $shown()['inProgress']]);
+
+        $voice->update($left);
+        $this->assertSame([true, true, false], [$shown()['notRemoved'], $shown()['canRetry'], $shown()['inProgress']]);
+
+        // Being made as well: still worth watching.
+        $this->replace($voice)->assertJsonPath('voice.inProgress', true);
+
+        $voice->refresh()->update(['status' => AddedVoice::READY]);
+        $this->postJson(route('admin.added-voices.retry', $voice))
+            ->assertJsonPath('voice.notRemoved', false)
+            ->assertJsonPath('voice.inProgress', true);
     }
 
     public function test_a_voice_removed_before_its_job_runs_is_not_made(): void

@@ -209,7 +209,7 @@ Route::middleware('auth')->group(function () {
 
         // Throttles with a prefix of their own: without one, every route's
         // counts share one tally per user, and the screen polls the list.
-        Route::prefix('/admin/voices')->name('admin.added-voices.')->group(function () {
+        Route::prefix('/admin/voices')->name('admin.added-voices.')->middleware('can:super admin')->group(function () {
             Route::middleware('throttle:120,1,added-voices')->group(function () {
                 Route::get('/', [AddedVoiceController::class, 'index'])->name('index');
                 Route::get('/{voice}/audio/{take}/{clip}', [AddedVoiceController::class, 'audio'])

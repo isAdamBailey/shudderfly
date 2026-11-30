@@ -151,7 +151,38 @@ class AddedVoice extends Model
      */
     public function isStuck(): bool
     {
-        return $this->status === self::MAKING && $this->updated_at->lt(now()->subMinutes(self::STUCK_MINUTES));
+        return $this->status === self::MAKING && $this->unchangedForLong();
+    }
+
+    private function unchangedForLong(): bool
+    {
+        return $this->updated_at->lt(now()->subMinutes(self::STUCK_MINUTES));
+    }
+
+    /** Whether there is anything still to delete: a take, or the whole voice. */
+    private function hasToDelete(): bool
+    {
+        return $this->discarded || $this->status === self::REMOVING;
+    }
+
+    /** Whether something couldn't be deleted, and waits to be tried again. */
+    public function notRemoved(): bool
+    {
+        return $this->discard_failed && $this->hasToDelete();
+    }
+
+    /** Whether a job is expected to change this voice soon. */
+    public function inProgress(): bool
+    {
+        return ($this->status === self::MAKING || ($this->hasToDelete() && ! $this->discard_failed))
+            && ! $this->unchangedForLong();
+    }
+
+    /** Whether retrying would go on with something: making it, or deleting. */
+    public function canRetry(): bool
+    {
+        return $this->status === self::FAILED || $this->isStuck()
+            || ($this->hasToDelete() && ($this->discard_failed || $this->unchangedForLong()));
     }
 
     public function canReplace(): bool
