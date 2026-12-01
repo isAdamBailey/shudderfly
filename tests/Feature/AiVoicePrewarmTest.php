@@ -29,6 +29,8 @@ class AiVoicePrewarmTest extends TestCase
     {
         parent::setUp();
 
+        // Not December, when Santa is the default voice.
+        $this->travelTo('2026-11-15 12:00:00');
         Storage::fake('s3');
         SiteSetting::where('key', AiVoice::SETTING_KEY)->update(['value' => '1']);
     }
@@ -443,6 +445,10 @@ class AiVoicePrewarmTest extends TestCase
 
         $this->assertNotNull($event);
         $this->assertSame('0 14 * * *', $event->expression);
+        // Off the queue, where it would hold up every other job, and not
+        // holding up the scheduler either.
+        $this->assertStringContainsString('--sync', $event->command);
+        $this->assertTrue($event->runInBackground);
         $this->assertTrue($event->filtersPass($this->app));
 
         SiteSetting::where('key', AiVoice::SETTING_KEY)->update(['value' => '0']);

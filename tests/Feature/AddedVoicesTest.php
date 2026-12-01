@@ -48,6 +48,8 @@ class AddedVoicesTest extends TestCase
     {
         parent::setUp();
 
+        // Not December, when Santa is the default voice.
+        $this->travelTo('2026-11-15 12:00:00');
         Storage::fake('s3');
         SiteSetting::where('key', AiVoice::SETTING_KEY)->update(['value' => '1']);
         $this->admin = User::factory()->create();

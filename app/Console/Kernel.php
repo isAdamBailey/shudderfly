@@ -50,12 +50,18 @@ class Kernel extends ConsoleKernel
         // Re-running is cheap: cached clips are skipped, so only new or
         // changed text (strings, books, songs) is generated, within the
         // share of the day's budget prewarming may use. Runs an hour after
-        // the music sync, so songs it adds are warmed the same day.
-        $schedule->command('ai-voice:prewarm')
+        // the music sync, so songs it adds are warmed the same day. A change
+        // of default voice (Santa on 1 December) remakes every clip, which
+        // takes an hour or so: --sync keeps that off the queue, where it held
+        // up everything else, and in the background, so the other scheduled
+        // commands don't wait for it. The lock outlasts that but not a day,
+        // so a run killed partway doesn't block the next.
+        $schedule->command('ai-voice:prewarm', ['--sync'])
             ->dailyAt('14:00')
             ->timezone($weeklyTimezone)
             ->when(fn () => AiVoice::enabled())
-            ->withoutOverlapping();
+            ->withoutOverlapping(6 * 60)
+            ->runInBackground();
 
         // Only schedule music sync if music is enabled
         $musicEnabled = SiteSetting::where('key', 'music_enabled')->first()?->value ?? false;

@@ -115,7 +115,7 @@ Four Spatie permissions gate functionality: `edit pages`, `edit profile`, `admin
 
 ### Background jobs
 
-Queued jobs in `app/Jobs/` handle media processing: `StoreImage`, `StoreVideo`, `StoreSoundAudio`, `CreateVideoSnapshot`, `GenerateCollagePdf`. Local dev uses `QUEUE_CONNECTION=sync` (runs inline). Production uses Amazon SQS.
+Queued jobs in `app/Jobs/` handle media processing: `StoreImage`, `StoreVideo`, `StoreSoundAudio`, `CreateVideoSnapshot`, `GenerateCollagePdf`. Local dev uses `QUEUE_CONNECTION=sync` (runs inline). Production uses Amazon SQS, one queue for every job, so bulk work must not be queued on it. `GenerateCollagePdf` emails admins about a thrown error or a killed worker from `failed()`, once out of tries.
 
 AI voice clips are made ahead of time on the server, not fetched by the browser: `AiVoice::warm()` queues a `GenerateAiVoiceClip` per spoken locale, after commit. `AiVoiceWarmingObserver` calls it whenever a page's content or a book's title or excerpt is saved (so pages made by `StoreImage`, `StoreVideo` and `CreateVideoSnapshot` are covered, captions included), and `UserWeeklyOverviewService::store()` calls it for the profile summary. Nobody waits on that job, so it gives the provider `services.ai_voice.job_timeout` (30 s) rather than the 20 s an HTTP request gets. `usePrefetchAiVoice()` is left only where it still helps, such as `Book/Show.vue`. Clips nobody plays are removed by `ai-voice:prune` after 90 days.
 
@@ -133,7 +133,7 @@ Defined in `app/Console/Kernel.php`, all run weekly on Sunday (America/Los_Angel
 -   `music:sync-youtube` — daily at 13:00 if `music_enabled` setting is on (before `ai-voice:prewarm`)
 -   `messages:cleanup` — daily cleanup if `messaging_enabled` is on
 -   `ai-voice:prune` — weekly, deletes AI voice clips not played in 90 days (runs even with the AI voice off)
--   `ai-voice:prewarm` — daily at 14:00 (an hour after the music sync) while the AI voice is on; makes clips for new or changed spoken text, skipping cached ones, within 75% of the daily character budget
+-   `ai-voice:prewarm` — daily at 14:00 (an hour after the music sync) while the AI voice is on; makes clips for new or changed spoken text, skipping cached ones, within 75% of the daily character budget. Scheduled with `--sync` in the background: a change of default voice (Santa) remakes every clip, and queued they held up every other job for an hour
 
 ### Search
 
