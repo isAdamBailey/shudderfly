@@ -34,6 +34,8 @@ class AiVoiceWarmingTest extends TestCase
     {
         parent::setUp();
 
+        // Not December, when Santa is the default voice.
+        $this->travelTo('2026-11-15 12:00:00');
         Queue::fake();
         SiteSetting::where('key', AiVoice::SETTING_KEY)->update(['value' => '1']);
     }
