@@ -10,6 +10,7 @@ use App\Models\User;
 use App\Services\PushNotificationService;
 use App\Services\UserTaggingService;
 use App\Support\GamesWorld;
+use App\Support\QuietFlash;
 use App\Support\VoiceMessages;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -186,6 +187,6 @@ class MessageController extends Controller
 
         $message->delete();
 
-        return back()->with('success', __('messages.message.deleted'));
+        return QuietFlash::on(back(), __('messages.message.deleted'));
     }
 }

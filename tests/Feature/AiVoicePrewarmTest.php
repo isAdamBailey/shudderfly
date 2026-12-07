@@ -81,6 +81,8 @@ class AiVoicePrewarmTest extends TestCase
             speak(notFound.value);
             const confirmMessage = t("page.block_confirm_dialog");
             speak(confirmMessage, () => {});
+            setFlashMessage("success", t("page.uploads_batch_queued_speech"), 5000);
+            speakMaintenance(t("sound.block_confirm_dialog", { title }));
             const shownOnly = t("general.book");
             JS;
 
@@ -90,6 +92,8 @@ class AiVoicePrewarmTest extends TestCase
             'world_clock.numerals_roman',
             'search.not_found_books',
             'page.block_confirm_dialog',
+            'page.uploads_batch_queued_speech',
+            'sound.block_confirm_dialog',
         ], SpokenTranslationKeys::keysIn($source));
 
         $this->assertContains('speech.emotion_reset', SpokenTranslationKeys::scan(resource_path('js')));
@@ -107,6 +111,10 @@ class AiVoicePrewarmTest extends TestCase
         $this->assertSame('es', $reset->locale);
         $this->assertSame('woman', $reset->voice);
         $this->assertTrue($jobs->every(fn ($job) => ! preg_match('/:[A-Za-z]/', $job->text)));
+        $this->assertNotNull($jobs->firstWhere('text', __('messages.games.world.invite_sent', [], 'es')));
+        $this->assertNotNull($jobs->firstWhere('text', __('messages.page.blocked_picture', [], 'es')));
+        $this->assertNotNull($jobs->firstWhere('text', __('messages.page.block_confirm_picture', [], 'es')));
+        $this->assertNotNull($jobs->firstWhere('text', __('messages.page.collage_add_success', [], 'es')));
     }
 
     public function test_the_voice_sample_is_queued_in_every_voice_the_picker_offers(): void
@@ -444,7 +452,7 @@ class AiVoicePrewarmTest extends TestCase
             ->first(fn ($event) => str_contains($event->command, 'ai-voice:prewarm'));
 
         $this->assertNotNull($event);
-        $this->assertSame('0 14 * * *', $event->expression);
+        $this->assertSame('0 5 * * *', $event->expression);
         // Off the queue, where it would hold up every other job, and not
         // holding up the scheduler either.
         $this->assertStringContainsString('--sync', $event->command);

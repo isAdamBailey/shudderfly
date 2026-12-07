@@ -9,6 +9,7 @@ use App\Models\Message;
 use App\Models\SiteSetting;
 use App\Models\User;
 use App\Services\UserTaggingService;
+use App\Support\QuietFlash;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
@@ -78,14 +79,14 @@ class CollageController extends Controller
 
         $message = $data['is_locked'] ? 'Collage has been locked.' : 'Collage has been unlocked.';
 
-        return back()->with('success', $message);
+        return QuietFlash::on(back(), $message);
     }
 
     public function generatePdf(Collage $collage)
     {
         GenerateCollagePdf::dispatch($collage);
 
-        return redirect()->route('collages.archived')->with('success', 'Collage generation has been queued. You will receive an email when it\'s ready.');
+        return QuietFlash::on(redirect()->route('collages.archived'), 'Collage generation has been queued. You will receive an email when it\'s ready.');
     }
 
     public function share(Collage $collage, Request $request): RedirectResponse

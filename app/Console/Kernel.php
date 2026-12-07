@@ -47,17 +47,16 @@ class Kernel extends ConsoleKernel
             ->timezone($weeklyTimezone)
             ->withoutOverlapping();
 
-        // Re-running is cheap: cached clips are skipped, so only new or
-        // changed text (strings, books, songs) is generated, within the
-        // share of the day's budget prewarming may use. Runs an hour after
-        // the music sync, so songs it adds are warmed the same day. A change
-        // of default voice (Santa on 1 December) remakes every clip, which
-        // takes an hour or so: --sync keeps that off the queue, where it held
-        // up everything else, and in the background, so the other scheduled
-        // commands don't wait for it. The lock outlasts that but not a day,
-        // so a run killed partway doesn't block the next.
+        // Cached clips are skipped, so only new or changed text is made, within
+        // the share of the day's budget prewarming may use. 5:00am is after
+        // the night's other jobs and before anyone is on. A song synced at
+        // 1:00pm is warmed the next night, or the first time someone plays it.
+        // A change of default voice (Santa on 1 December) remakes every clip:
+        // --sync keeps that off the queue, one clip at a time, and in the
+        // background so the scheduler doesn't wait. The lock outlasts a long
+        // run but not a day, so a run killed partway doesn't block the next.
         $schedule->command('ai-voice:prewarm', ['--sync'])
-            ->dailyAt('14:00')
+            ->dailyAt('5:00')
             ->timezone($weeklyTimezone)
             ->when(fn () => AiVoice::enabled())
             ->withoutOverlapping(6 * 60)
@@ -67,7 +66,6 @@ class Kernel extends ConsoleKernel
         $musicEnabled = SiteSetting::where('key', 'music_enabled')->first()?->value ?? false;
 
         if ($musicEnabled) {
-            // Before ai-voice:prewarm, which warms the songs this adds.
             $schedule->command('music:sync-youtube')
                 ->dailyAt('13:00')
                 ->timezone('America/Los_Angeles')

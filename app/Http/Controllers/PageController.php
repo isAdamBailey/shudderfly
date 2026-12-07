@@ -21,6 +21,8 @@ use App\Services\PopularityService;
 use App\Services\UserTaggingService;
 use App\Services\VoiceSearchService;
 use App\Support\PageContentLinks;
+use App\Support\PageMedia;
+use App\Support\QuietFlash;
 use App\Support\ReadThrottle;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -371,6 +373,7 @@ class PageController extends Controller
         $page->content = PageContentLinks::unlinkUnviewable($page->content, (bool) $youtubeEnabled);
 
         $page->popularity_percentage = $this->popularityService->calculatePopularity($page);
+        $page->media_kind = PageMedia::kind($page);
 
         return Inertia::render('Page/Show', [
             'page' => $page,
@@ -440,7 +443,7 @@ class PageController extends Controller
             ]);
         }
 
-        return redirect(route('books.show', $book))->with('success', $successMessage);
+        return QuietFlash::on(redirect(route('books.show', $book)), $successMessage);
     }
 
     /**
@@ -578,7 +581,7 @@ class PageController extends Controller
             }
         }
 
-        return redirect(route('pages.show', $page))->with('success', $successMessage);
+        return QuietFlash::on(redirect(route('pages.show', $page)), $successMessage);
     }
 
     /**
@@ -598,7 +601,7 @@ class PageController extends Controller
         }
         $page->delete();
 
-        return redirect(route('books.show', $page->book))->with('success', __('messages.page.deleted'));
+        return QuietFlash::on(redirect(route('books.show', $page->book)), __('messages.page.deleted'));
     }
 
     public function snapshot(Request $request): RedirectResponse
@@ -681,7 +684,7 @@ class PageController extends Controller
                 break;
         }
 
-        return redirect(route('books.show', $book))->with('success', $message);
+        return QuietFlash::on(redirect(route('books.show', $book)), $message);
     }
 
     public function block(Page $page): Redirector|RedirectResponse
@@ -698,7 +701,10 @@ class PageController extends Controller
 
         $page->update(['blocked' => true]);
 
-        return redirect(route('books.show', $page->book))->with('success', __('messages.page.blocked'));
+        return QuietFlash::on(
+            redirect(route('books.show', $page->book)),
+            __('messages.page.blocked_'.PageMedia::kind($page)),
+        );
     }
 
     public function unblockAll(Request $request): Redirector|RedirectResponse|JsonResponse

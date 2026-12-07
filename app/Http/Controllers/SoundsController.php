@@ -12,6 +12,7 @@ use App\Models\Sound;
 use App\Models\User;
 use App\Services\ContentBlockService;
 use App\Services\UserTaggingService;
+use App\Support\QuietFlash;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Redirector;
@@ -45,7 +46,7 @@ class SoundsController extends Controller
             $data['emoji'] ?? null,
         );
 
-        return back()->with('success', __('messages.sound.uploaded'));
+        return QuietFlash::on(back(), __('messages.sound.uploaded'));
     }
 
     public function update(UpdateSoundRequest $request, Sound $sound): RedirectResponse
@@ -55,7 +56,7 @@ class SoundsController extends Controller
             'emoji' => $request->emoji,
         ]);
 
-        return back()->with('success', __('messages.sound.updated'));
+        return QuietFlash::on(back(), __('messages.sound.updated'));
     }
 
     public function block(Sound $sound): Redirector|RedirectResponse
@@ -64,7 +65,7 @@ class SoundsController extends Controller
 
         $sound->update(['blocked' => true]);
 
-        return back()->with('success', __('messages.sound.blocked'));
+        return QuietFlash::on(back(), __('messages.sound.blocked', ['title' => $sound->title]));
     }
 
     public function destroy(Sound $sound): RedirectResponse
@@ -77,7 +78,7 @@ class SoundsController extends Controller
 
         $sound->delete();
 
-        return back()->with('success', __('messages.sound.deleted'));
+        return QuietFlash::on(back(), __('messages.sound.deleted'));
     }
 
     public function share(Sound $sound, Request $request): RedirectResponse

@@ -101,12 +101,14 @@ import CollageReplacePickerDialog from "@/Components/CollageReplacePickerDialog.
 import ConfirmDialog from "@/Components/ConfirmDialog.vue";
 import InputError from "@/Components/InputError.vue";
 import { useCollageMaxPages } from "@/composables/useCollageMaxPages";
+import { useMaintenanceSpeech } from "@/composables/useMaintenanceSpeech";
 import { useSpeechSynthesis } from "@/composables/useSpeechSynthesis";
 import { useTranslations } from "@/composables/useTranslations";
 import { useForm } from "@inertiajs/vue3";
 import { computed, ref, watch } from "vue";
 
 const { speak } = useSpeechSynthesis();
+const { speakMaintenance } = useMaintenanceSpeech();
 const { t } = useTranslations();
 const maxCollagePages = useCollageMaxPages();
 
@@ -222,7 +224,7 @@ const addToCollage = () => {
     if (!collage) return;
 
     if (mustUseReplaceFlow(collage)) {
-        speak(t("page.collage_replace_pick_speak"));
+        speakMaintenance(t("page.collage_replace_pick_speak"));
         showReplaceModal.value = true;
         return;
     }
@@ -256,7 +258,7 @@ const postNormalAdd = () => {
         });
     };
     showCollageConfirmDialog.value = true;
-    speak(speakPhrase);
+    speakMaintenance(speakPhrase);
 };
 
 const confirmReplaceWithPage = (page) => {
@@ -277,7 +279,7 @@ const confirmReplaceWithPage = (page) => {
         });
     };
     showCollageConfirmDialog.value = true;
-    speak(t("page.collage_replace_confirm_speak"));
+    speakMaintenance(t("page.collage_replace_confirm_speak"));
 };
 
 const onCollageConfirmDialogConfirm = () => {

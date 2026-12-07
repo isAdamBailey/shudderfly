@@ -41,6 +41,14 @@ export function usePusherNotifications() {
         if (notification.type === "App\\Notifications\\UserTagged") {
             const senderName = notification.data?.tagger_name;
             if (!senderName) return null;
+            const place = notification.data?.destination?.label_params?.place;
+            if (place) {
+                return t("notifications.invite_flash", {
+                    recipient: recipientName,
+                    sender: senderName,
+                    place,
+                });
+            }
             return t("notifications.message_flash", {
                 recipient: recipientName,
                 sender: senderName,

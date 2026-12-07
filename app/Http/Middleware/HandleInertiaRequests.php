@@ -131,6 +131,7 @@ class HandleInertiaRequests extends Middleware
                 : null,
             'flash' => [
                 'success' => fn () => $request->session()->get('success'),
+                'quiet' => fn () => $request->session()->get('quiet'),
                 'error' => fn () => $request->session()->get('error'),
                 'warning' => fn () => $request->session()->get('warning'),
                 'info' => fn () => $request->session()->get('info'),

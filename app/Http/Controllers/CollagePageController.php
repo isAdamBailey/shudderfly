@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Events\CollagePageRemoved;
 use App\Models\Collage;
 use App\Models\Page;
+use App\Support\QuietFlash;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -24,7 +25,7 @@ class CollagePageController extends Controller
         $pageId = (int) $data['page_id'];
 
         if ($collage->pages()->where('page_id', $pageId)->exists()) {
-            return back()->with('success', __('messages.page.collage_add_success'));
+            return QuietFlash::on(back(), __('messages.page.collage_add_success'));
         }
 
         $count = $collage->pages()->count();
@@ -92,13 +93,13 @@ class CollagePageController extends Controller
                     $collage,
                 ]);
 
-                return back()->with('success', __('messages.page.collage_add_success'));
+                return QuietFlash::on(back(), __('messages.page.collage_add_success'));
             }
 
             $collage->pages()->attach($pageId);
             $this->scheduleCollagePageRemovedBroadcasts($detachedCollages);
 
-            return back()->with('success', __('messages.page.collage_add_success'));
+            return QuietFlash::on(back(), __('messages.page.collage_add_success'));
         });
     }
 

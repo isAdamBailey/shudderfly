@@ -27,11 +27,17 @@ global.route = vi.fn((name, params) => {
 });
 
 // Mock composables
-vi.mock("@/composables/permissions", () => ({
-    usePermissions: () => ({
-        canEditPages: true,
-    }),
-}));
+vi.mock("@/composables/permissions", () => {
+    const { ref } = require("vue");
+    return {
+        usePermissions: () => ({
+            canEditPages: ref(true),
+            canEditProfile: ref(false),
+            canAdmin: ref(false),
+            canSuperAdmin: ref(false),
+        }),
+    };
+});
 
 vi.mock("@/composables/useSpeechSynthesis", () => ({
     useSpeechSynthesis: () => ({
@@ -217,6 +223,7 @@ describe("Page/Show.vue", () => {
         title: "Test Page",
         content: "Test content",
         media_path: "/path/to/media.mp4",
+        media_kind: "video",
         youtube_link: "https://youtube.com/watch?v=test",
         created_at: "2023-01-01T00:00:00.000000Z",
         updated_at: "2023-01-01T00:00:00.000000Z",

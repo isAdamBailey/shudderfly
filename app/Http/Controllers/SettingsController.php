@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\SiteSetting;
+use App\Support\QuietFlash;
 use Illuminate\Http\Request;
 
 class SettingsController extends Controller
@@ -78,6 +79,6 @@ class SettingsController extends Controller
             return response()->json(['message' => $message]);
         }
 
-        return redirect(route('dashboard'))->with('success', $message);
+        return QuietFlash::on(redirect(route('dashboard')), $message);
     }
 }

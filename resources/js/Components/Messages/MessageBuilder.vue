@@ -7,6 +7,7 @@ import VoiceClipPlayer from "@/Components/Messages/VoiceClipPlayer.vue";
 import { useConfirmDialog } from "@/composables/useConfirmDialog";
 import { inputKey, useMessageBuilder } from "@/composables/useMessageBuilder";
 import { useSiteSetting } from "@/composables/useSiteSetting";
+import { useMaintenanceSpeech } from "@/composables/useMaintenanceSpeech";
 import { useSpeechSynthesis } from "@/composables/useSpeechSynthesis";
 import { useTranslations } from "@/composables/useTranslations";
 import { useVoiceRecorder } from "@/composables/useVoiceRecorder";
@@ -32,6 +33,7 @@ const preview = computed(() => {
 const keyboardInputRef = ref(null);
 
 const { speak, speaking } = useSpeechSynthesis();
+const { speakMaintenance } = useMaintenanceSpeech();
 const { t } = useTranslations();
 
 // Compact category toolbar: each entry is one icon that opens the shared pane
@@ -342,7 +344,7 @@ function addFavorite() {
 async function removeFavorite(index) {
     const text = favorites.value[index] || "this favorite";
     const okPromise = askConfirm(`Remove favorite: "${text}"?`);
-    speak(t("builder.delete_confirm_speak", { text }));
+    speakMaintenance(t("builder.delete_confirm_speak", { text }));
     const ok = await okPromise;
     if (!ok) {
         return;

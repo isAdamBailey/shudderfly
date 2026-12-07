@@ -93,7 +93,9 @@ watch(
             messageId !== lastSpokenId ||
             now - lastSpokenAt >= SPEAK_DEDUPE_MS
         ) {
-            speak(newVal.text);
+            if (!newVal.quiet) {
+                speak(newVal.text);
+            }
             lastSpokenId = messageId;
             lastSpokenAt = now;
         }

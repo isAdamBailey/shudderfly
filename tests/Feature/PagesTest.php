@@ -433,7 +433,27 @@ class PagesTest extends TestCase
         $response = $this->patch(route('pages.block', $page));
 
         $response->assertRedirect(route('books.show', $book));
+        $response->assertSessionHas('success', 'This picture is blocked.');
+        $response->assertSessionMissing('quiet');
         $this->assertTrue($page->fresh()->blocked);
+    }
+
+    public function test_an_editor_sees_a_block_flash_without_it_being_spoken(): void
+    {
+        $editor = User::factory()->create();
+        $editor->givePermissionTo('edit pages');
+        $this->actingAs($editor);
+
+        $book = Book::factory()->create();
+        $page = Page::factory()->for($book)->create([
+            'blocked' => false,
+            'media_path' => 'books/test/snapshot_1.webp',
+        ]);
+
+        $this->patch(route('pages.block', $page))
+            ->assertRedirect(route('books.show', $book))
+            ->assertSessionHas('success', 'This screenshot is blocked.')
+            ->assertSessionHas('quiet', true);
     }
 
     public function test_blocking_page_deletes_associated_notifications(): void

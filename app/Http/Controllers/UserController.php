@@ -18,6 +18,7 @@ use App\Services\ContentBlockService;
 use App\Services\PopularityService;
 use App\Services\UserWeeklyOverviewService;
 use App\Support\GamesWorld;
+use App\Support\QuietFlash;
 use App\Support\WorldClockState;
 use Illuminate\Http\RedirectResponse;
 use Inertia\Inertia;
@@ -235,6 +236,6 @@ class UserController extends Controller
 
         $this->userWeeklyOverviewService->store($user, $this->userWeeklyOverviewService->generateOverview($user));
 
-        return back()->with('success', __('messages.user.weekly_overview_regenerated', ['name' => $user->name]));
+        return QuietFlash::on(back(), __('messages.user.weekly_overview_regenerated', ['name' => $user->name]));
     }
 }

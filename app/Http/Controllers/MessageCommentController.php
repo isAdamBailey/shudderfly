@@ -10,6 +10,7 @@ use App\Models\User;
 use App\Notifications\MessageCommented;
 use App\Services\PushNotificationService;
 use App\Services\UserTaggingService;
+use App\Support\QuietFlash;
 use App\Support\VoiceMessages;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -111,6 +112,6 @@ class MessageCommentController extends Controller
 
         $comment->delete();
 
-        return back()->with('success', __('messages.comment.deleted'));
+        return QuietFlash::on(back(), __('messages.comment.deleted'));
     }
 }

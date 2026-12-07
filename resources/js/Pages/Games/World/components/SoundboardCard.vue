@@ -5,6 +5,7 @@ import ConfirmDialog from "@/Components/ConfirmDialog.vue";
 import Dropdown from "@/Components/Dropdown.vue";
 import Modal from "@/Components/Modal.vue";
 import ShareToChatButton from "@/Components/ShareToChatButton.vue";
+import { useMaintenanceSpeech } from "@/composables/useMaintenanceSpeech";
 import { useSiteSetting } from "@/composables/useSiteSetting";
 import { useTranslations } from "@/composables/useTranslations";
 import { computed, onBeforeUnmount, ref, watch } from "vue";
@@ -20,6 +21,7 @@ const props = defineProps({
 const emit = defineEmits(["cancel"]);
 
 const { t } = useTranslations();
+const { speakMaintenance } = useMaintenanceSpeech();
 const page = usePage();
 const soundsEnabled = useSiteSetting("sounds_enabled");
 const messagingEnabled = useSiteSetting("messaging_enabled");
@@ -157,6 +159,9 @@ async function toggleSound(sound) {
 
 function askToBlock(sound) {
     pendingBlock.value = sound;
+    speakMaintenance(
+        t("sound.block_confirm_dialog", { title: sound.title })
+    );
 }
 
 function blockSound() {
@@ -463,7 +468,11 @@ onBeforeUnmount(stopAudio);
         <ConfirmDialog
             :show="Boolean(pendingBlock)"
             :title="t('soundboard.block_title')"
-            :message="t('sound.block_confirm_dialog')"
+            :message="
+                t('sound.block_confirm_dialog', {
+                    title: pendingBlock?.title ?? '',
+                })
+            "
             :confirm-label="t('soundboard.block')"
             :confirm-disabled="blockSubmitting"
             confirm-variant="danger"

@@ -7,6 +7,7 @@ use App\Http\Controllers\GameController;
 use App\Models\Message;
 use App\Models\SiteSetting;
 use App\Models\User;
+use App\Support\ChatDestination;
 use App\Support\GameShareMessage;
 use App\Support\GamesWorld;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -173,7 +174,7 @@ class GamesTest extends TestCase
 
         $this->assertDatabaseHas('messages', [
             'user_id' => $user->id,
-            'message' => "I scored 42 in Brussels Sprout Chicken Pox! I was hanging out in the Kitchen at the Butt's House. Come check it out!\u{E000}m:sprout-pox\u{E000}",
+            'message' => "I scored 42 in Brussels Sprout Chicken Pox!\u{E000}m:sprout-pox\u{E000}",
             'page_id' => null,
         ]);
 
@@ -292,12 +293,16 @@ class GamesTest extends TestCase
 
         $this->assertDatabaseHas('messages', [
             'user_id' => $user->id,
-            'message' => "I scored 9 in Toot Catch! I was hanging out in Guster's Living Room. Come check it out!\u{E000}m:toot-catch\u{E000}",
+            'message' => "I scored 9 in Toot Catch!\u{E000}m:toot-catch\u{E000}",
         ]);
         $this->assertSame(
-            "I scored 9 in Toot Catch! I was hanging out in Guster's Living Room. Come check it out!",
+            'I scored 9 in Toot Catch!',
             GameShareMessage::stripSlugMarker(Message::first()->message),
         );
+        $destination = ChatDestination::for(Message::first());
+        $this->assertSame('notifications.play_game', $destination['label_key']);
+        $this->assertSame('Toot Catch', $destination['label_params']['game']);
+        $this->assertStringContainsString('minigame=toot-catch', $destination['url']);
     }
 
     public function test_a_game_shared_from_the_world_links_back_to_its_launcher(): void
@@ -317,7 +322,7 @@ class GamesTest extends TestCase
 
         $this->assertDatabaseHas('messages', [
             'user_id' => $user->id,
-            'message' => "I scored 40 in Cockroach Fart! I was hanging out in the Cockroach's Nest. Come check it out!\u{E000}m:cockroach\u{E000}",
+            'message' => "I scored 40 in Cockroach Fart!\u{E000}m:cockroach\u{E000}",
         ]);
 
         foreach ([
@@ -327,13 +332,13 @@ class GamesTest extends TestCase
             'costco-pizza-poop' => ['Food Poop', 'house.kitchen', "the Kitchen at the Butt's House"],
             'boom' => ['Poop Boom', 'house.bathroom', "the Bathroom at the Butt's House"],
             'sprout-pox' => ['Brussels Sprout Chicken Pox', 'house.kitchen', "the Kitchen at the Butt's House"],
-        ] as $slug => [$name, $scene, $where]) {
+        ] as $slug => [$name, $scene]) {
             Message::query()->delete();
             $this->post(route('games.share-score', $slug), ['score' => 40])
                 ->assertRedirect();
 
             $this->assertDatabaseHas('messages', [
-                'message' => "I scored 40 in {$name}! I was hanging out in {$where}. Come check it out!\u{E000}m:{$slug}\u{E000}",
+                'message' => "I scored 40 in {$name}!\u{E000}m:{$slug}\u{E000}",
             ]);
 
             $this->get(route('games.index', ['minigame' => $slug]))

@@ -7,6 +7,7 @@ import SpeakButton from "@/Components/SpeakButton.vue";
 import ShareToChatButton from "@/Components/ShareToChatButton.vue";
 import TextInput from "@/Components/TextInput.vue";
 import VideoWrapper from "@/Components/VideoWrapper.vue";
+import { useMaintenanceSpeech } from "@/composables/useMaintenanceSpeech";
 import { useSpeechSynthesis } from "@/composables/useSpeechSynthesis";
 import Modal from "@/Components/Modal.vue";
 import { useTranslations } from "@/composables/useTranslations";
@@ -35,6 +36,7 @@ const emit = defineEmits(["cancel"]);
 const titleId = "movies-card-title";
 
 const { speak, speaking, stopSpeech } = useSpeechSynthesis();
+const { speakMaintenance } = useMaintenanceSpeech();
 const { t } = useTranslations();
 
 const browserLanguage =
@@ -182,7 +184,9 @@ const notifyError = (key, replacements = {}) => {
 const openRemoveFavoriteDialog = (movie) => {
     pendingRemoveMovie.value = movie;
     isRemoveDialogOpen.value = true;
-    speak(t("movie.remove_favorite_confirm_speak", { title: movie.title }));
+    speakMaintenance(
+        t("movie.remove_favorite_confirm_speak", { title: movie.title })
+    );
 };
 
 // The heading starts over: no search, back to the favourites.

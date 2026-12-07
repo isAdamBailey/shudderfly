@@ -5,6 +5,7 @@ namespace App\Notifications;
 use App\Models\Message;
 use App\Models\MessageComment;
 use App\Models\User;
+use App\Support\ChatDestination;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Broadcasting\ShouldBroadcast;
 use Illuminate\Notifications\Messages\BroadcastMessage;
@@ -95,27 +96,7 @@ class UserTagged extends Notification implements ShouldBroadcast
             ? mb_substr($previewText, 0, 117, 'UTF-8').'...'
             : $previewText;
 
-        $messageId = $this->contentType === 'comment' && $this->content instanceof MessageComment
-            ? $this->content->message_id
-            : ($this->content instanceof Message ? $this->content->id : null);
-
-        $data = [
-            'tagger_id' => $this->tagger->id,
-            'tagger_name' => $this->tagger->name,
-            'tagger_avatar' => $this->tagger->avatar,
-            'created_at' => $this->content->created_at->toIso8601String(),
-            'url' => $this->url(),
-        ];
-
-        if ($this->contentType === 'comment' && $this->content instanceof MessageComment) {
-            $data['comment_id'] = $this->content->id;
-            $data['message_id'] = $this->content->message_id;
-            $data['comment'] = $this->content->previewText();
-            $data['message'] = $data['comment'];
-        } else {
-            $data['message_id'] = $this->content instanceof Message ? $this->content->id : null;
-            $data['message'] = $this->content->previewText();
-        }
+        $data = $this->data();
 
         return new BroadcastMessage([
             'id' => $this->id,
@@ -135,12 +116,25 @@ class UserTagged extends Notification implements ShouldBroadcast
      */
     public function toArray(object $notifiable): array
     {
+        return $this->data();
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function data(): array
+    {
+        $messageId = $this->contentType === 'comment' && $this->content instanceof MessageComment
+            ? $this->content->message_id
+            : ($this->content instanceof Message ? $this->content->id : null);
+
         $data = [
             'tagger_id' => $this->tagger->id,
             'tagger_name' => $this->tagger->name,
             'tagger_avatar' => $this->tagger->avatar,
             'created_at' => $this->content->created_at->toIso8601String(),
             'url' => $this->url(),
+            'chat_url' => route('messages.index').'#message-'.$messageId,
         ];
 
         if ($this->contentType === 'comment' && $this->content instanceof MessageComment) {
@@ -151,6 +145,13 @@ class UserTagged extends Notification implements ShouldBroadcast
         } else {
             $data['message_id'] = $this->content instanceof Message ? $this->content->id : null;
             $data['message'] = $this->content->previewText();
+        }
+
+        if ($this->contentType === 'message' && $this->content instanceof Message) {
+            $destination = ChatDestination::for($this->content);
+            if ($destination !== null) {
+                $data['destination'] = $destination;
+            }
         }
 
         return $data;

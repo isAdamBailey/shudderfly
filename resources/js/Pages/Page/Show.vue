@@ -243,6 +243,7 @@ import ScrollTop from "@/Components/ScrollTop.vue";
 import ShareToChatButton from "@/Components/ShareToChatButton.vue";
 import VideoWrapper from "@/Components/VideoWrapper.vue";
 import { useConfirmDialog } from "@/composables/useConfirmDialog";
+import { useMaintenanceSpeech } from "@/composables/useMaintenanceSpeech";
 import { usePermissions } from "@/composables/permissions";
 import { useSiteSetting } from "@/composables/useSiteSetting";
 import { useSpeechSynthesis } from "@/composables/useSpeechSynthesis";
@@ -258,6 +259,7 @@ import { computed, ref, unref } from "vue";
 const { canEditPages } = usePermissions();
 const { short } = useDate();
 const { speak, speaking } = useSpeechSynthesis();
+const { speakMaintenance } = useMaintenanceSpeech();
 const { isVideo } = useMedia();
 const { t } = useTranslations();
 const {
@@ -366,9 +368,9 @@ const blockPage = async () => {
 
     blockConfirmPending.value = true;
     try {
-        const confirmMessage = t("page.block_confirm_dialog");
-        const okPromise = askConfirm(confirmMessage);
-        speak(confirmMessage);
+        const blockConfirm = t(`page.block_confirm_${props.page.media_kind}`);
+        const okPromise = askConfirm(blockConfirm);
+        speakMaintenance(blockConfirm);
         const ok = await okPromise;
         if (!ok) {
             return;

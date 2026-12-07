@@ -217,7 +217,7 @@ describe("NotificationList", () => {
 
             // Check for read styling
             const html = wrapper.html();
-            expect(html).toContain("bg-gray-50");
+            expect(html).toContain("border-gray-300");
         });
 
         it("displays tagger name correctly", async () => {
@@ -315,7 +315,7 @@ describe("NotificationList", () => {
             await new Promise((resolve) => setTimeout(resolve, 100));
 
             // The entire notification card is now clickable, check for the "View message" text
-            expect(wrapper.text()).toContain("general.view_message");
+            expect(wrapper.text()).toContain("notifications.see_in_chat");
         });
     });
 
@@ -541,7 +541,7 @@ describe("NotificationList", () => {
             await nextTick();
             await new Promise((resolve) => setTimeout(resolve, 100));
 
-            await wrapper.find(".cursor-pointer").trigger("click");
+            await wrapper.find(".notification-unblock").trigger("click");
             await new Promise((resolve) => setTimeout(resolve, 50));
 
             // Admins unblock directly from the bell, with no confirm and no
@@ -582,7 +582,7 @@ describe("NotificationList", () => {
             await nextTick();
             await new Promise((resolve) => setTimeout(resolve, 100));
 
-            await wrapper.findAll(".cursor-pointer")[0].trigger("click");
+            await wrapper.findAll(".notification-unblock")[0].trigger("click");
             await new Promise((resolve) => setTimeout(resolve, 50));
             await nextTick();
 
@@ -616,7 +616,7 @@ describe("NotificationList", () => {
             await nextTick();
             await new Promise((resolve) => setTimeout(resolve, 100));
 
-            await wrapper.findAll(".cursor-pointer")[0].trigger("click");
+            await wrapper.findAll(".notification-unblock")[0].trigger("click");
             await new Promise((resolve) => setTimeout(resolve, 50));
             await nextTick();
 

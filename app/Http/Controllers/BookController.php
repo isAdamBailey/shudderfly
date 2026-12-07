@@ -17,6 +17,7 @@ use App\Services\PopularityService;
 use App\Services\UserTaggingService;
 use App\Services\VoiceSearchService;
 use App\Support\MonthBooks;
+use App\Support\QuietFlash;
 use App\Support\ReadThrottle;
 use App\Support\ThemeBooks;
 use Illuminate\Contracts\Foundation\Application;
@@ -139,7 +140,7 @@ class BookController extends Controller
     {
         $book = Book::create($request->validated());
 
-        return redirect(route('books.show', $book))->with('success', __('messages.book.created', ['title' => $book->title]));
+        return QuietFlash::on(redirect(route('books.show', $book)), __('messages.book.created', ['title' => $book->title]));
     }
 
     /**
@@ -226,7 +227,7 @@ class BookController extends Controller
             ]);
         }
 
-        return redirect(route('books.show', Book::find($book->id)))->with('success', __('messages.book.updated', ['title' => $book->title]));
+        return QuietFlash::on(redirect(route('books.show', Book::find($book->id))), __('messages.book.updated', ['title' => $book->title]));
     }
 
     /**
@@ -251,7 +252,7 @@ class BookController extends Controller
         $book->pages()->delete();
         $book->delete();
 
-        return redirect(route('books.index'))->with('success', __('messages.book.deleted', ['title' => $book->title]));
+        return QuietFlash::on(redirect(route('books.index')), __('messages.book.deleted', ['title' => $book->title]));
     }
 
     /**

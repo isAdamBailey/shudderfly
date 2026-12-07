@@ -7,6 +7,7 @@ use App\Http\Requests\ProfileUpdateRequest;
 use App\Mail\ContactAdmins;
 use App\Models\User;
 use App\Services\PushNotificationService;
+use App\Support\QuietFlash;
 use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -68,7 +69,7 @@ class ProfileController extends Controller
 
         $request->user()->update($validated);
 
-        return back()->with('success', __('messages.notifications.email.updated'));
+        return QuietFlash::on(back(), __('messages.notifications.email.updated'));
     }
 
     /**
@@ -84,7 +85,7 @@ class ProfileController extends Controller
 
         $request->user()->update($validated);
 
-        return back()->with('success', __('messages.locale.updated'));
+        return QuietFlash::on(back(), __('messages.locale.updated'));
     }
 
     /**
@@ -102,7 +103,7 @@ class ProfileController extends Controller
             'avatar' => $validated['avatar'] ?? null,
         ]);
 
-        return back()->with('success', __('messages.avatar.updated'));
+        return QuietFlash::on(back(), __('messages.avatar.updated'));
     }
 
     /**

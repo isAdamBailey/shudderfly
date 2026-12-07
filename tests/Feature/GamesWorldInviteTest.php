@@ -56,7 +56,8 @@ class GamesWorldInviteTest extends TestCase
                 'tagged_user_ids' => [$bob->id, $ann->id],
             ])
             ->assertRedirect(route('games.index'))
-            ->assertSessionHas('success');
+            ->assertSessionHas('success', 'Invite sent!')
+            ->assertSessionMissing('quiet');
 
         $message = Message::sole();
         $this->assertSame($me->id, $message->user_id);
@@ -70,7 +71,18 @@ class GamesWorldInviteTest extends TestCase
             GameShareMessage::stripSlugMarker($message->message),
         );
 
-        Notification::assertSentTo([$ann, $bob], UserTagged::class);
+        Notification::assertSentTo($ann, UserTagged::class, function (UserTagged $notification) use ($ann, $me) {
+            $data = $notification->toArray($ann);
+
+            $this->assertSame('notifications.go_to_place', $data['destination']['label_key']);
+            $this->assertSame("the Kitchen at the Butt's House", $data['destination']['label_params']['place']);
+            $this->assertStringContainsString('scene=house.kitchen', $data['destination']['url']);
+            $this->assertStringContainsString('with='.$me->id, $data['destination']['url']);
+            $this->assertStringContainsString('#message-', $data['chat_url']);
+
+            return true;
+        });
+        Notification::assertSentTo($bob, UserTagged::class);
         Notification::assertNotSentTo($me, UserTagged::class);
         Event::assertDispatched(MessageCreated::class);
     }

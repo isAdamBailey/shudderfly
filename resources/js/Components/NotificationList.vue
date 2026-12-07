@@ -54,12 +54,11 @@
                     v-for="notification in notifications"
                     :key="notification.id"
                     :class="[
-                        'cursor-pointer rounded-xl border p-3 transition-[background-color,border-color,box-shadow,transform] duration-200 ease-out hover:-translate-y-0.5 hover:shadow-md motion-reduce:transition-none motion-reduce:hover:translate-y-0',
+                        'rounded-xl border p-3',
                         notification.read_at
-                            ? 'border-gray-300 bg-white hover:bg-gray-50 dark:border-gray-600 dark:bg-gray-800 dark:hover:bg-gray-700/80'
-                            : 'border-amber-300 bg-amber-50 shadow-sm hover:bg-amber-100 dark:border-amber-500/60 dark:bg-indigo-950/70 dark:hover:bg-indigo-900/70',
+                            ? 'border-gray-300 bg-white dark:border-gray-600 dark:bg-gray-800'
+                            : 'border-amber-300 bg-amber-50 shadow-sm dark:border-amber-500/60 dark:bg-indigo-950/70',
                     ]"
-                    @click="handleNotificationClick(notification)"
                 >
                     <div>
                         <div class="mb-2">
@@ -265,19 +264,57 @@
                                 }}
                             </button>
                             <div
-                                class="ml-8 mt-1 flex items-center gap-2 text-xs text-gray-600 dark:text-gray-300"
+                                class="ml-8 mt-1 text-xs text-gray-600 dark:text-gray-300"
                             >
                                 <span>{{
                                     formatDate(notification.created_at)
                                 }}</span>
-                                <span
-                                    class="font-semibold text-indigo-700 dark:text-amber-400"
-                                    >{{ notificationCta(notification) }} →</span
-                                >
                             </div>
                         </div>
+                        <div class="mt-3 flex flex-col gap-2">
+                            <button
+                                v-if="
+                                    notification.type ===
+                                    'App\\Notifications\\UnblockRequested'
+                                "
+                                type="button"
+                                class="notification-unblock min-h-12 w-full rounded-xl bg-indigo-700 px-4 text-base font-bold text-white shadow-sm hover:bg-indigo-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400 dark:bg-amber-500 dark:text-gray-950 dark:hover:bg-amber-400"
+                                @click.stop="
+                                    handleNotificationClick(notification)
+                                "
+                            >
+                                {{ t("unblock_request.action") }}
+                            </button>
+                            <template v-else>
+                                <button
+                                    v-if="destinationOf(notification)"
+                                    type="button"
+                                    class="min-h-12 w-full rounded-xl bg-indigo-700 px-4 text-base font-bold text-white shadow-sm hover:bg-indigo-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400 dark:bg-amber-500 dark:text-gray-950 dark:hover:bg-amber-400"
+                                    @click.stop="
+                                        openLink(
+                                            notification,
+                                            destinationOf(notification).url
+                                        )
+                                    "
+                                >
+                                    {{ destinationOf(notification).label }}
+                                </button>
+                                <button
+                                    type="button"
+                                    class="min-h-12 w-full rounded-xl border-2 border-indigo-700 bg-white px-4 text-base font-bold text-indigo-800 hover:bg-indigo-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400 dark:border-amber-400 dark:bg-gray-900 dark:text-amber-200 dark:hover:bg-gray-800"
+                                    @click.stop="
+                                        openLink(
+                                            notification,
+                                            chatUrlOf(notification)
+                                        )
+                                    "
+                                >
+                                    {{ t("notifications.see_in_chat") }}
+                                </button>
+                            </template>
+                        </div>
                         <div
-                            class="flex items-center gap-2 border-t border-gray-200 pt-2 dark:border-gray-700"
+                            class="mt-3 flex items-center gap-2 border-t border-gray-200 pt-2 dark:border-gray-700"
                         >
                             <SpeakButton
                                 :disabled="speaking"
@@ -373,11 +410,53 @@ const notificationBodyText = (notification) => {
     return notification.data.message || "";
 };
 
-// The default footer says "view message"; unblock requests go somewhere else.
-const notificationCta = (notification) =>
-    notification.type === "App\\Notifications\\UnblockRequested"
-        ? t("unblock_request.action")
-        : t("general.view_message");
+const destinationOf = (notification) => {
+    const data = notification.data || {};
+    if (data.comment_id) {
+        return null;
+    }
+    if (data.destination?.url && data.destination.label_key) {
+        return {
+            url: data.destination.url,
+            label: t(
+                data.destination.label_key,
+                data.destination.label_params || {}
+            ),
+        };
+    }
+
+    if (
+        data.url &&
+        data.message_id &&
+        !String(data.url).includes("#message-") &&
+        !String(data.url).endsWith("/messages")
+    ) {
+        return { url: data.url, label: t("message.open_soundboard") };
+    }
+
+    return null;
+};
+
+const chatUrlOf = (notification) => {
+    const data = notification.data || {};
+    if (data.chat_url) {
+        return data.chat_url;
+    }
+    if (data.message_id) {
+        return `${route("messages.index")}#message-${data.message_id}`;
+    }
+    if (data.url && String(data.url).includes("/messages")) {
+        return data.url;
+    }
+    return route("messages.index");
+};
+
+const openLink = async (notification, url) => {
+    if (!notification.read_at) {
+        await markAsRead(notification.id);
+    }
+    router.visit(url);
+};
 
 const reactionLabel = (notification) => {
     const emoji = notification.data.emoji || "";

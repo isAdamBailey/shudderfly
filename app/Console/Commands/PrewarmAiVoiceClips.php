@@ -271,7 +271,13 @@ class PrewarmAiVoiceClips extends Command
             return [];
         }
 
-        return SpokenTranslationKeys::scan($directory);
+        $keys = array_values(array_unique([
+            ...SpokenTranslationKeys::scan($directory),
+            ...SpokenTranslationKeys::FLASH_KEYS,
+        ]));
+        sort($keys);
+
+        return $keys;
     }
 
     /**
