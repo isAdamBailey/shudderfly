@@ -1,4 +1,6 @@
 <script setup>
+import Button from "@/Components/Button.vue";
+import SecondaryButton from "@/Components/SecondaryButton.vue";
 import { useTranslations } from "@/composables/useTranslations";
 import { computed, nextTick, onMounted, ref, watch } from "vue";
 
@@ -48,19 +50,28 @@ function send(kind) {
     <div
         id="butt-actions"
         ref="panelRef"
-        class="butt-actions"
+        class="butt-actions rounded-lg border border-gray-300 bg-white text-gray-900 shadow-lg dark:border-gray-600 dark:bg-gray-800 dark:text-gray-100"
         role="dialog"
         aria-labelledby="butt-actions-title"
         @keydown.esc.stop.prevent="close"
     >
         <fieldset>
-            <legend id="butt-actions-title" class="butt-actions-title">
+            <legend
+                id="butt-actions-title"
+                class="butt-actions-title font-semibold"
+            >
                 {{ t("games.world.actions") }}
             </legend>
-            <p v-if="others.length === 0" class="butt-actions-hint">
+            <p
+                v-if="others.length === 0"
+                class="butt-actions-hint text-sm text-gray-600 dark:text-gray-300"
+            >
                 {{ t("games.world.roster_empty") }}
             </p>
-            <label v-else class="butt-actions-pick">
+            <label
+                v-else
+                class="butt-actions-pick cursor-pointer rounded-md hover:bg-gray-100 has-[:checked]:bg-gray-100 dark:hover:bg-gray-700 dark:has-[:checked]:bg-gray-700"
+            >
                 <input
                     v-model="picked"
                     type="radio"
@@ -74,7 +85,7 @@ function send(kind) {
             <label
                 v-for="person in others"
                 :key="person.id"
-                class="butt-actions-pick"
+                class="butt-actions-pick cursor-pointer rounded-md hover:bg-gray-100 has-[:checked]:bg-gray-100 dark:hover:bg-gray-700 dark:has-[:checked]:bg-gray-700"
             >
                 <input
                     v-model="picked"
@@ -86,9 +97,9 @@ function send(kind) {
             </label>
         </fieldset>
         <div class="butt-actions-buttons">
-            <button
+            <Button
                 type="button"
-                class="butt-actions-action"
+                class="butt-actions-action w-full justify-center"
                 @click="send('wiggle')"
             >
                 {{
@@ -96,10 +107,10 @@ function send(kind) {
                         ? t("games.world.wiggle_at", { name: target.name })
                         : t("games.world.wiggle")
                 }}
-            </button>
-            <button
+            </Button>
+            <Button
                 type="button"
-                class="butt-actions-action"
+                class="butt-actions-action w-full justify-center"
                 @click="send('toot')"
             >
                 {{
@@ -107,51 +118,65 @@ function send(kind) {
                         ? t("games.world.toot_at", { name: target.name })
                         : t("games.world.toot")
                 }}
-            </button>
-            <button type="button" class="butt-actions-action" @click="close">
+            </Button>
+            <SecondaryButton
+                type="button"
+                class="butt-actions-action w-full justify-center"
+                @click="close"
+            >
                 {{ t("common.cancel") }}
-            </button>
+            </SecondaryButton>
         </div>
     </div>
 </template>
 
 <style scoped>
-/* The invite picker's panel: a dark list hung from its button. */
 .butt-actions {
-    width: 16rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+    width: 18rem;
     max-width: 100%;
     max-height: 50vh;
     overflow-y: auto;
     padding: 0.75rem;
-    border-radius: 0.75rem;
-    background: rgb(0 0 0 / 0.7);
-    color: #fff;
-    box-shadow: 0 2px 6px rgb(0 0 0 / 0.3);
 }
 
-.butt-actions-title {
-    margin-bottom: 0.5rem;
-    font-weight: 700;
+.butt-actions fieldset {
+    min-width: 0;
+    margin: 0;
+    padding: 0;
+    border: 0;
 }
 
 .butt-actions-hint {
-    margin-bottom: 0.5rem;
     font-size: 0.875rem;
-    opacity: 0.85;
+}
+
+.butt-actions :deep(button) {
+    min-width: 0;
+    white-space: normal;
+    text-align: center;
 }
 
 .butt-actions-pick {
     display: flex;
     align-items: center;
-    gap: 0.5rem;
+    gap: 0.75rem;
     min-width: 0;
-    padding: 0.375rem 0;
+    min-height: 2.75rem;
+    padding: 0.5rem 0.75rem;
+}
+
+.butt-actions-pick + .butt-actions-pick {
+    margin-top: 0.25rem;
 }
 
 .butt-actions-pick input {
     flex-shrink: 0;
     width: 1.25rem;
     height: 1.25rem;
+    accent-color: #4f46e5;
 }
 
 .butt-actions-name {
@@ -165,30 +190,10 @@ function send(kind) {
     display: flex;
     flex-direction: column;
     gap: 0.5rem;
-    margin-top: 0.75rem;
 }
 
-.butt-actions-action {
-    width: 100%;
-    padding: 0.375rem 0.75rem;
-    overflow: hidden;
-    border-radius: 9999px;
-    background: rgb(255 255 255 / 0.15);
-    color: #fff;
-    font-size: 0.8125rem;
-    font-weight: 600;
-    text-align: center;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-}
-
-.butt-actions-action:hover {
-    background: rgb(255 255 255 / 0.3);
-}
-
-.butt-actions-action:focus-visible,
 .butt-actions-pick input:focus-visible {
-    outline: 3px solid #1d4ed8;
+    outline: 3px solid #4f46e5;
     outline-offset: 2px;
 }
 </style>

@@ -919,7 +919,6 @@ return [
     'games.world.stop_following' => 'Dejar de seguir',
     'games.world.invite' => 'Invitar a alguien aquí',
     'games.world.invite_title' => '¿Quién debería venir a :place?',
-    'games.world.invite_send' => 'Enviar invitación',
     'games.world.invite_sent' => '¡Invitación enviada!',
     'games.world.invite_off' => 'Invitar a gente al mundo está desactivado.',
     'games.world.invite_message' => '¡Ven a pasar el rato conmigo en :place!',

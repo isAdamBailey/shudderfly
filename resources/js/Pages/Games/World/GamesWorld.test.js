@@ -1984,7 +1984,7 @@ describe("GamesWorld together", () => {
         expect(wrapper.find(".roster-chip").exists()).toBe(false);
     });
 
-    it("invites people picked into the place you're in", async () => {
+    it("invites the one person you tap into the place you're in", async () => {
         inertia.post.mockClear();
         asVisitor({
             together: true,
@@ -2000,21 +2000,22 @@ describe("GamesWorld together", () => {
         await wrapper.get(".roster-invite").trigger("click");
 
         // Everyone but you, whether or not they're in the world.
-        const picks = wrapper.findAll(".roster-pick");
-        expect(picks.map((pick) => pick.text())).toEqual(["Friend", "Pal"]);
-        expect(wrapper.get("button[type=submit]").element.disabled).toBe(true);
+        const picks = wrapper.findAll(".roster-panel-invite button");
+        expect(picks.map((pick) => pick.text())).toEqual([
+            "Friend",
+            "Pal",
+            "common.cancel",
+        ]);
 
-        await picks[0].get("input").setValue(true);
-        await picks[1].get("input").setValue(true);
-        await wrapper.get("form.roster-panel").trigger("submit");
+        await picks[0].trigger("click");
 
         expect(inertia.post).toHaveBeenCalledOnce();
         expect(inertia.post).toHaveBeenCalledWith(
             "/games/invite",
-            { scene: "road", tagged_user_ids: [8, 9] },
+            { scene: "road", tagged_user_ids: [8] },
             expect.objectContaining({ preserveState: true })
         );
-        expect(wrapper.find(".roster-pick").exists()).toBe(false);
+        expect(wrapper.find(".roster-panel-invite").exists()).toBe(false);
     });
 
     it("closes the invite picker on Escape, staying in the room", async () => {
@@ -2028,18 +2029,27 @@ describe("GamesWorld together", () => {
         await wrapper.get(".roster-toggle").trigger("click");
         await wrapper.get(".roster-invite").trigger("click");
         expect(document.activeElement).toBe(
-            wrapper.get(".roster-pick input").element
+            wrapper.get(".roster-panel-invite button").element
         );
 
         await wrapper
-            .get(".roster-pick input")
+            .get(".roster-panel-invite button")
             .trigger("keydown", { key: "Escape" });
 
-        expect(wrapper.find(".roster-pick").exists()).toBe(false);
+        expect(wrapper.find(".roster-panel-invite").exists()).toBe(false);
+        expect(wrapper.get("#world-roster-list").isVisible()).toBe(false);
         expect(wrapper.find(".room-3d").exists()).toBe(true);
         expect(document.activeElement).toBe(
             wrapper.get(".roster-toggle").element
         );
+
+        await wrapper.get(".roster-toggle").trigger("click");
+        await wrapper.get(".roster-invite").trigger("click");
+        const buttons = wrapper.findAll(".roster-panel-invite button");
+        await buttons[buttons.length - 1].trigger("click");
+
+        expect(wrapper.find(".roster-panel-invite").exists()).toBe(false);
+        expect(wrapper.get("#world-roster-list").isVisible()).toBe(false);
     });
 
     it("offers no invite while messaging is off", async () => {
