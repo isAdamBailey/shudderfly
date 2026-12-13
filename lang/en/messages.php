@@ -1135,4 +1135,11 @@ return [
     'games.sprout_pox.level_banner' => 'Level :level!',
     'games.sprout_pox.sprout_aria' => 'Sprout — drag back to aim, release to fling it at the mouth',
     'games.sprout_pox.face_aria' => 'Chicken pox patient',
+    'rules.whats_new.title' => "What's New",
+    'rules.whats_new.speak' => 'Read this out loud',
+    'rules.whats_new.empty' => 'No news yet.',
+    'whats_new.rules_list' => "The Rules page has a new What's New list, so you can see and hear what changed!",
+    'whats_new.world_menus' => 'The invite and actions menus in the Games World look just like the share list now.',
+    'whats_new.easier_words' => 'Invites, scores and blocks are told in easier words.',
+    'whats_new.new_voices' => 'The speak button can talk in new voices: the Woman, the Man, and Santa at Christmas!',
 ];

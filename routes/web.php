@@ -23,6 +23,7 @@ use App\Http\Controllers\UserController;
 use App\Http\Controllers\WorldClockController;
 use App\Http\Controllers\YouTubeProxyController;
 use App\Support\ClonedVoices;
+use App\Support\WhatsNew;
 use Illuminate\Foundation\Application;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
@@ -51,6 +52,7 @@ Route::middleware('auth')->group(function () {
     Route::get('/rules', function () {
         return Inertia::render('Rules', [
             'appName' => config('app.name'),
+            'whatsNew' => WhatsNew::translated(),
         ]);
     })->name('rules');
 

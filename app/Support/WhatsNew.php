@@ -1,0 +1,34 @@
+<?php
+
+namespace App\Support;
+
+/**
+ * The "What's new" list on the Rules page: one entry for every bug fixed or
+ * feature added, newest first. Each entry's text is a `whats_new.*` key in the
+ * lang files, written in a child's words (it is read aloud by the speak button).
+ */
+class WhatsNew
+{
+    /**
+     * @var array<int, array{date: string, key: string}>
+     */
+    public const ENTRIES = [
+        ['date' => '2026-12-13', 'key' => 'whats_new.rules_list'],
+        ['date' => '2026-12-06', 'key' => 'whats_new.world_menus'],
+        ['date' => '2026-12-06', 'key' => 'whats_new.easier_words'],
+        ['date' => '2026-11-29', 'key' => 'whats_new.new_voices'],
+    ];
+
+    /**
+     * The entries in the current locale.
+     *
+     * @return array<int, array{date: string, text: string}>
+     */
+    public static function translated(): array
+    {
+        return array_map(fn (array $entry) => [
+            'date' => $entry['date'],
+            'text' => __('messages.'.$entry['key']),
+        ], self::ENTRIES);
+    }
+}

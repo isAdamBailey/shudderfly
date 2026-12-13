@@ -56,6 +56,10 @@ npm run build                     # generates public/build manifest; without it
 
 This is a fallback for when Sail genuinely cannot run — prefer `sail test` whenever Docker is available, since it matches CI/production more closely (MySQL instead of SQLite, etc).
 
+## What's new (required on every change)
+
+**Rule: every bug fix or new feature adds an entry to the "What's new" list.** The Rules page (`/rules`, linked in the footer) shows it, each entry with a speak button that reads it aloud. Add the entry at the **top** of `App\Support\WhatsNew::ENTRIES` (newest first) in the same commit as the change, with today's date (`Y-m-d`) and a new `whats_new.<short_name>` key, whose text goes at the end of all three lang files (`lang/{en,es,fr}/messages.php`) like any other string. Write it for a child: one or two short, plain sentences saying what they'll notice, with no code, file or issue names (it is spoken aloud). Skip it only for changes nobody using the site would notice (refactors, tests, docs, tooling). `WhatsNewTest` fails if an entry's key is missing from a lang file, repeated, or out of date order.
+
 ## Architecture
 
 ### Stack

@@ -1073,4 +1073,11 @@ return [
     'games.sprout_pox.level_banner' => 'Niveau :level !',
     'games.sprout_pox.sprout_aria' => 'Chou — tire en arrière pour viser, lâche pour l\'envoyer vers la bouche',
     'games.sprout_pox.face_aria' => 'Patient avec la varicelle',
+    'rules.whats_new.title' => 'Nouveautés',
+    'rules.whats_new.speak' => 'Lire ceci à voix haute',
+    'rules.whats_new.empty' => 'Pas encore de nouveautés.',
+    'whats_new.rules_list' => 'La page des Règles a une nouvelle liste des Nouveautés, pour voir et entendre ce qui a changé !',
+    'whats_new.world_menus' => "Les menus d'invitation et d'actions du Monde des Jeux ressemblent maintenant à la liste de partage.",
+    'whats_new.easier_words' => 'Les invitations, les scores et les blocages sont expliqués avec des mots plus simples.',
+    'whats_new.new_voices' => 'Le bouton pour parler a de nouvelles voix : la Femme, l’Homme, et le Père Noël à Noël !',
 ];

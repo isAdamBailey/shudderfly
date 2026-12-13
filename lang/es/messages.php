@@ -1135,4 +1135,11 @@ return [
     'games.sprout_pox.level_banner' => '¡Nivel :level!',
     'games.sprout_pox.sprout_aria' => 'Repollito — jálalo hacia atrás para apuntar, suéltalo para lanzarlo hacia la boca',
     'games.sprout_pox.face_aria' => 'Paciente con varicela',
+    'rules.whats_new.title' => 'Novedades',
+    'rules.whats_new.speak' => 'Leer esto en voz alta',
+    'rules.whats_new.empty' => 'Todavía no hay novedades.',
+    'whats_new.rules_list' => '¡La página de Reglas tiene una nueva lista de Novedades, para que puedas ver y escuchar lo que cambió!',
+    'whats_new.world_menus' => 'Los menús de invitar y de acciones en el Mundo de Juegos ahora se ven igual que la lista para compartir.',
+    'whats_new.easier_words' => 'Las invitaciones, los puntos y los bloqueos se cuentan con palabras más fáciles.',
+    'whats_new.new_voices' => '¡El botón de hablar puede usar voces nuevas: la Mujer, el Hombre y Santa en Navidad!',
 ];
