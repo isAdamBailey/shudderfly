@@ -95,6 +95,7 @@ import {
     roomCamera,
     roomLayout,
     roomLook,
+    titleShown,
     wallFacing,
     wallHeightOf,
 } from "./roomLayout.js";
@@ -730,7 +731,7 @@ function spotOf(item) {
         y: p.y,
         width: box.width * p.scale,
         height: box.height * p.scale,
-        titled: box.titled,
+        titled: box.titled && titleShown(item, layout.value.camera.view),
         // A cast member with no emoji (the Face) is drawn in the DOM,
         // over its anchor in the scene graph.
         overlay: castInDom(item.cast),

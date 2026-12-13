@@ -238,6 +238,11 @@ final class GamesWorld
      * Vitest test keeps them in step). */
     public const DOORS = ['guster'];
 
+    /** Looks a room's door may have instead of the 🚪 card, each a hint at
+     * what's through it (a room door's `look`): three/roomDoor.js
+     * ROOM_DOORS (a Vitest test keeps them in step). */
+    public const ROOM_DOORS = ['outside', 'bedroom', 'bathroom', 'kitchen', 'garage', 'music'];
+
     /** Named building shapes a road door's `facade` may give, instead of the
      * street's plain gabled house: streetGeometry.js FACADES (a Vitest test
      * keeps them in step). */
@@ -434,12 +439,13 @@ final class GamesWorld
                 // A door on every wall, each facing into the hall: the way
                 // out on the back, the bedroom and bathroom at the ends,
                 // the kitchen on the front.
-                self::roomDoor('front-door', $entry, 'road', 'house', exit: true),
-                self::roomDoor('bedroom-door', 300, 'house.bedroom', 'hall-door', 'house_bedroom', wall: 'left', size: $hall),
-                self::roomDoor('bathroom-door', 200, 'house.bathroom', 'hall-door', 'house_bathroom', wall: 'right', size: $hall),
-                self::roomDoor('kitchen-door', 200, 'house.kitchen', 'hall-door', 'house_kitchen', wall: 'front', size: $hall),
+                // Each looks like where it goes (ROOM_DOORS).
+                self::roomDoor('front-door', $entry, 'road', 'house', exit: true, look: 'outside'),
+                self::roomDoor('bedroom-door', 300, 'house.bedroom', 'hall-door', 'house_bedroom', wall: 'left', size: $hall, look: 'bedroom'),
+                self::roomDoor('bathroom-door', 200, 'house.bathroom', 'hall-door', 'house_bathroom', wall: 'right', size: $hall, look: 'bathroom'),
+                self::roomDoor('kitchen-door', 200, 'house.kitchen', 'hall-door', 'house_kitchen', wall: 'front', size: $hall, look: 'kitchen'),
                 // The garage, beside the front door, between the first two clocks.
-                self::roomDoor('garage-door', 310, 'house.garage', 'hall-door', 'house_garage'),
+                self::roomDoor('garage-door', 310, 'house.garage', 'hall-door', 'house_garage', look: 'garage'),
                 // A toy plays `move`, toots as `toot` (a cast id), says `line`
                 // and switches `light`, whichever it has. `y` lifts one off the
                 // floor (onto a wall).
@@ -618,7 +624,6 @@ final class GamesWorld
                 [
                     ...self::roomDoor('exhibit-door', 225, 'guster-house.exhibit', 'hall-door', 'guster_house_exhibit', wall: 'left', size: $gusterHall),
                     'model' => 'exhibit-entry',
-                    'titled' => false,
                 ],
                 self::lampSwitch(650, 280, ['lamp', 'front-lamp']),
                 self::resident('guster', 700, 240, ['size' => 150, 'move' => 'bounce', 'toot' => 'guster', 'clip' => self::GUSTER_HELLO]),
@@ -690,7 +695,7 @@ final class GamesWorld
                 ],
             ], [
                 self::roomDoor('front-door', 160, 'road', 'cockroach-house', exit: true),
-                self::roomDoor('music-door', 300, 'cockroach-house.music', 'nest-door', 'cockroach_house_music', wall: 'front', size: $nest),
+                self::roomDoor('music-door', 300, 'cockroach-house.music', 'nest-door', 'cockroach_house_music', wall: 'front', size: $nest, look: 'music'),
                 // Hank, remembered over the fire, and on a scroll beside it
                 // that reads itself aloud.
                 self::picture('portrait', $hearth, self::FIREPLACE['h'], '/img/cockroach.png', 372, 200, 'cockroach_portrait'),
@@ -855,7 +860,8 @@ final class GamesWorld
                             size: $landingSize,
                         ),
                         // The Library's rooms open onto each other: a wide
-                        // doorway, not a door (doorway.js).
+                        // doorway, not a door (doorway.js), its category's
+                        // name on a board over it (doorSign.js).
                         'open' => true,
                         'labelArgs' => self::categoryName($category),
                     ])->all(),
@@ -900,8 +906,6 @@ final class GamesWorld
                         [
                             ...self::roomDoor('far-door', $width - 130, $landing, "category-{$category->id}", 'library_floor'),
                             'open' => true,
-                            // Its EXIT sign says it all (exitSign.js).
-                            'titled' => false,
                             'labelArgs' => $floor,
                         ],
                     ]),
@@ -1235,8 +1239,9 @@ final class GamesWorld
 
     /** A door `at` along `wall` of a room `size` across (onWall()), named
      * `doors.outside` if it leads out to the road, `places.<label>` after
-     * the room it leads to, or by the lang `key` it's given. */
-    private static function roomDoor(string $id, int $at, string $to, string $toSpot, ?string $label = null, bool $exit = false, string $wall = 'back', array $size = [], ?string $key = null): array
+     * the room it leads to, or by the lang `key` it's given; with a `look`
+     * (ROOM_DOORS) it's drawn as a hint at that room. */
+    private static function roomDoor(string $id, int $at, string $to, string $toSpot, ?string $label = null, bool $exit = false, string $wall = 'back', array $size = [], ?string $key = null, ?string $look = null): array
     {
         return [
             ...self::onWall($wall, $size, ['x' => $at]),
@@ -1251,6 +1256,7 @@ final class GamesWorld
             'to' => $to,
             'toSpot' => $toSpot,
             ...($exit ? ['exit' => true] : []),
+            ...($look ? ['look' => $look] : []),
         ];
     }
 

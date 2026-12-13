@@ -1142,4 +1142,5 @@ return [
     'whats_new.world_menus' => 'The invite and actions menus in the Games World look just like the share list now.',
     'whats_new.easier_words' => 'Invites, scores and blocks are told in easier words.',
     'whats_new.new_voices' => 'The speak button can talk in new voices: the Woman, the Man, and Santa at Christmas!',
+    'whats_new.world_doors' => "In the Games World, every door looks like the room behind it now, and the Library's room names hang on the wall.",
 ];

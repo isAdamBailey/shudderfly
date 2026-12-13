@@ -132,6 +132,16 @@ export function overlaid(thing, view, band) {
     return inView(thing, view, band);
 }
 
+/** Whether `thing`'s gold name (itemBox() `titled`) shows facing
+ * `view`'s wall: the name is drawn flat over the canvas, so one on a wall
+ * beside the camera, seen side on, would float flat across the room
+ * instead of lying on it. It shows over a thing standing in the room, and
+ * over one on the faced wall. */
+export function titleShown(thing, view) {
+    const wall = wallOf(thing, view.size);
+    return wall === null || wall === view.wall;
+}
+
 /** Where `item` is drawn: on its wall, a hair into the room, turned to
  * face inward. Floor things take the back wall's facing, which only nudges
  * them forward. */
@@ -274,26 +284,19 @@ export function roomLook(pan, lookX, buttX) {
     return Math.min(pan.max, Math.max(pan.min, next));
 }
 
-/** Whether door `item` is plainly how you'd leave: a room's way out, or
- * stairs. It needs no title over it (its button is still named). */
-const wayBack = (item) => Boolean(item.exit || item.stairs);
-
 /** How an interactable is drawn and covered, in world units: { width,
  * height } (its glyph is `height` tall) and whether its button carries an
  * arched gold title, as the road's landmarks do. A door is a doorway
- * (wider and open with `open`), with its name over it unless it's plainly
- * the way back (see wayBack()); the Garage's way out is its door's
- * `opening` { w, h }; anything else is `size` tall
- * (ROOM_SIZES.toy if it says nothing) and as wide, or as wide as its
- * model's footprint (three/footprints.js: a tall fridge), a TV's
- * `screen` { w, h }, or a
+ * (wider and open with `open`), never titled (three/roomDoor.js or
+ * doorSign.js shows where it goes); the Garage's way out is its door's
+ * `opening` { w, h }; anything else is `size` tall (ROOM_SIZES.toy if it
+ * says nothing) and as wide, or as wide as its model's footprint
+ * (three/footprints.js: a tall fridge), a TV's `screen` { w, h }, or a
  * picture's `image` { w, h }, titled if it leads somewhere (a game) or
  * says `titled`. A staircase's button covers the spiral, or is its arrow
  * pinned to the stage's edge (staircase.js stairsButton()). */
 export function itemBox(item) {
-    const titled =
-        item.titled ??
-        (item.type === "game" || (item.type === "door" && !wayBack(item)));
+    const titled = item.titled ?? item.type === "game";
     if (item.open) return { ...ROOM_SIZES.doorway, titled };
     // The way through the Garage's door covers its opening.
     if (item.opening)

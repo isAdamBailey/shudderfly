@@ -20,6 +20,7 @@ import {
 } from "../composables/views.js";
 import { clockFinish, clockTexture } from "../three/clockFaces.js";
 import { MODELS } from "../three/models.js";
+import { roomDoorModel } from "../three/roomDoor.js";
 import { createOtherPuppets } from "../three/otherPuppets.js";
 import { bassDrum } from "../three/bassDrum.js";
 import { garageDoor } from "../three/garageDoor.js";
@@ -43,6 +44,7 @@ import {
 } from "./bookshelf.js";
 import { doorwayGeometry } from "./doorway.js";
 import { entertainmentCenterGeometry } from "./entertainmentCenter.js";
+import { doorSigns } from "./doorSign.js";
 import { exitSigns } from "./exitSign.js";
 import { pictureFrame } from "../three/pictureFrame.js";
 import { fireplaceGeometry } from "./fireplace.js";
@@ -683,10 +685,14 @@ export function createRoomScene(
         hang(wall, mesh);
     }
 
-    // A red EXIT sign over every way out (exitSign.js), on its door's wall.
-    const signs = exitSigns(THREE, room, exitWord);
-    scene.add(signs.group);
-    for (const [door, sign] of signs.signs) hang(wallIn(door), sign);
+    // A red EXIT sign over every way out (exitSign.js), and a name board
+    // over every door that shows nothing else of where it goes
+    // (doorSign.js), each on its door's wall.
+    const signs = [exitSigns(THREE, room, exitWord), doorSigns(THREE, room)];
+    for (const set of signs) {
+        scene.add(set.group);
+        for (const [door, sign] of set.signs) hang(wallIn(door), sign);
+    }
 
     // --- Things in the room and the Butt -------------------------------------
 
@@ -745,7 +751,10 @@ export function createRoomScene(
         // standing on something (a radio on its cabinet) has one.
         const shadows = !hungUp(item, room.size);
         // A prop modelled in 3D (three/models.js), lit like the room.
-        const model = MODELS[item.model]?.(THREE) ?? null;
+        // A room's door with a `look` is drawn as one (roomDoor.js).
+        const model =
+            MODELS[item.model]?.(THREE) ??
+            (item.look ? roomDoorModel(THREE, item.look) : null);
         // A lamp's own light drives its glow (below), so only the others
         // are switched by id.
         if (model?.userData.setOn && !item.light) {
@@ -1208,7 +1217,7 @@ export function createRoomScene(
                 if (dressing.crawling) dressing.crawling.dispose();
             }
             for (const mesh of books) mesh.dispose();
-            signs.dispose();
+            for (const set of signs) set.dispose();
             disposeTree(made);
             for (const material of glowMaterials) material.dispose();
             // Whichever of each hole's materials isn't on it now.

@@ -1,5 +1,5 @@
 import { canvasTexture } from "../three/useWorldRenderer.js";
-import { itemBox, itemPose } from "./roomLayout.js";
+import { itemBox, itemPose, wallFacing } from "./roomLayout.js";
 
 /**
  * The red EXIT sign over a room's ways out (issue #130): its `exit` door,
@@ -25,13 +25,31 @@ export function leadsOut(room, item) {
     return Boolean(exit) && item.to === exit.to && item.toSpot === exit.toSpot;
 }
 
-/** Where the sign over door `item` hangs: its middle, turned with the door. */
-export function exitSignPose(item) {
+/** Where a `sign` ({ gap, height }) over door `item` hangs: its middle,
+ * `gap` over the door's top, turned with the door. */
+export function signPose(item, sign) {
     const pose = itemPose(item);
     return {
         ...pose,
-        y: pose.y + itemBox(item).height + EXIT_SIGN.gap + EXIT_SIGN.height / 2,
+        y: pose.y + itemBox(item).height + sign.gap + sign.height / 2,
     };
+}
+
+/** Where the EXIT sign over door `item` hangs. */
+export const exitSignPose = (item) => signPose(item, EXIT_SIGN);
+
+/** Hangs `group`, a `sign` ({ gap, height, depth }) built facing +z with
+ * its back at -depth / 2, over door `item`: its back on the wall, out
+ * from it into the room whichever wall it's on. */
+export function placeSign(group, item, sign) {
+    const pose = signPose(item, sign);
+    const out = wallFacing(item.wall);
+    group.position.set(
+        pose.x + (out.x * sign.depth) / 2,
+        pose.y,
+        pose.z + (out.z * sign.depth) / 2
+    );
+    group.rotation.y = pose.turn;
 }
 
 /** The signs over `room`'s ways out, reading `word` (translated), as a
@@ -87,15 +105,13 @@ export function exitSigns(THREE, room, word) {
     });
 
     for (const door of doors) {
-        const pose = exitSignPose(door);
         const sign = new THREE.Group();
         const glow = new THREE.Mesh(face, faceMaterial);
         glow.position.z = depth / 2 + 0.5;
         const shine = new THREE.Mesh(halo, haloMaterial);
         shine.position.z = -depth / 2 + 0.5;
         sign.add(shine, new THREE.Mesh(housing, housingMaterial), glow);
-        sign.position.set(pose.x, pose.y, pose.z + depth / 2);
-        sign.rotation.y = pose.turn;
+        placeSign(sign, door, EXIT_SIGN);
         group.add(sign);
         signs.set(door, sign);
     }

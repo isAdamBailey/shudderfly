@@ -1142,4 +1142,5 @@ return [
     'whats_new.world_menus' => 'Los menús de invitar y de acciones en el Mundo de Juegos ahora se ven igual que la lista para compartir.',
     'whats_new.easier_words' => 'Las invitaciones, los puntos y los bloqueos se cuentan con palabras más fáciles.',
     'whats_new.new_voices' => '¡El botón de hablar puede usar voces nuevas: la Mujer, el Hombre y Santa en Navidad!',
+    'whats_new.world_doors' => 'En el Mundo de Juegos, cada puerta ahora se parece al cuarto que hay detrás, y los nombres de los cuartos de la Biblioteca cuelgan en la pared.',
 ];

@@ -79,6 +79,61 @@ class GamesWorldScenesTest extends TestCase
         }
     }
 
+    public function test_room_door_looks_are_known_and_hint_at_where_they_go(): void
+    {
+        $looked = [];
+        foreach (GamesWorld::definitions() as $sceneId => $scene) {
+            foreach ($scene['interactables'] as $item) {
+                if (! isset($item['look'])) {
+                    continue;
+                }
+                $looked[] = $item['look'];
+                $this->assertSame('door', $item['type'], "{$sceneId}.{$item['id']}");
+                $this->assertContains($item['look'], GamesWorld::ROOM_DOORS, "{$sceneId}.{$item['id']} look");
+            }
+        }
+        // Every door off the Butt's hall looks like where it goes.
+        $hall = collect(GamesWorld::definitions()['house.hall']['interactables'])->where('type', 'door');
+        $this->assertSame(
+            ['front-door' => 'outside', 'bedroom-door' => 'bedroom', 'bathroom-door' => 'bathroom', 'kitchen-door' => 'kitchen', 'garage-door' => 'garage'],
+            $hall->mapWithKeys(fn ($door) => [$door['id'] => $door['look'] ?? null])->all(),
+        );
+        $this->assertSame('music', collect(GamesWorld::definitions()['cockroach-house.hall']['interactables'])->firstWhere('id', 'music-door')['look']);
+        $this->assertEqualsCanonicalizing(GamesWorld::ROOM_DOORS, array_unique($looked));
+    }
+
+    public function test_every_door_into_a_room_shows_where_it_goes(): void
+    {
+        // A door has no name over it (roomLayout.js itemBox()), so every
+        // door into a room shows where it goes: its look, its own model,
+        // or, for an open doorway (the Library's), its name on a board on
+        // the wall, which any other door would get too (doorSign.js). A
+        // way back (an exit, stairs, or the way the exit goes) needs none.
+        $doorways = 0;
+        foreach (GamesWorld::definitions() as $sceneId => $scene) {
+            if (($scene['kind'] ?? null) === 'road') {
+                continue;
+            }
+            $exit = collect($scene['interactables'])->firstWhere('exit', true);
+            foreach ($scene['interactables'] as $item) {
+                if ($item['type'] !== 'door' || ! empty($item['exit']) || ! empty($item['stairs'])) {
+                    continue;
+                }
+                // As exitSign.js leadsOut(): the same way as the exit.
+                if ($exit && $item['to'] === $exit['to'] && $item['toSpot'] === $exit['toSpot']) {
+                    continue;
+                }
+                $doorways += ! empty($item['open']) ? 1 : 0;
+                $this->assertTrue(
+                    isset($item['look']) || isset($item['model']) || ! empty($item['open']),
+                    "{$sceneId}.{$item['id']} shows nothing of where it goes",
+                );
+            }
+        }
+        // The Library's category doorways were among them.
+        $this->assertGreaterThan(0, $doorways);
+    }
+
     public function test_road_interactables_stand_on_a_side_of_the_street(): void
     {
         foreach (GamesWorld::definitions()['road']['interactables'] as $item) {

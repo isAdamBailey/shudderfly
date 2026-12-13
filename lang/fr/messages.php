@@ -1080,4 +1080,5 @@ return [
     'whats_new.world_menus' => "Les menus d'invitation et d'actions du Monde des Jeux ressemblent maintenant à la liste de partage.",
     'whats_new.easier_words' => 'Les invitations, les scores et les blocages sont expliqués avec des mots plus simples.',
     'whats_new.new_voices' => 'Le bouton pour parler a de nouvelles voix : la Femme, l’Homme, et le Père Noël à Noël !',
+    'whats_new.world_doors' => 'Dans le Monde des Jeux, chaque porte ressemble maintenant à la pièce derrière elle, et les noms des pièces de la Bibliothèque sont accrochés au mur.',
 ];
