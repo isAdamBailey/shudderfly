@@ -250,11 +250,11 @@ final class GamesWorld
 
     /** Named sounds a toy's `sound` may use: sounds.js (a Vitest test keeps
      * them in step). */
-    public const SOUNDS = ['hiss', 'tick', 'bell', 'chomp', 'bonk', 'whoosh', 'pop', 'thud', 'fanfare'];
+    public const SOUNDS = ['hiss', 'tick', 'bell', 'chomp', 'bonk', 'whoosh', 'pop', 'thud', 'fanfare', 'gulp', 'pour'];
 
     /** The minigames a `minigame` interactable may start:
      * World/minigames/index.js (a Vitest test keeps them in step). */
-    public const MINIGAMES = ['toot-catch', 'toot-slots', 'butts-not-working'];
+    public const MINIGAMES = ['toot-catch', 'toot-slots', 'butts-not-working', 'water-in-the-stomach'];
 
     /** Clock faces a hall clock may wear: three/clockFaces.js (a Vitest test
      * keeps them in step). */
@@ -267,7 +267,7 @@ final class GamesWorld
 
     /** Props modelled in 3D that an interactable's `model` may name:
      * three/models.js (a Vitest test keeps them in step). */
-    public const MODELS = ['radio', 'table-lamp', 'slot-machine', 'fridge', 'oven', 'microwave', 'washing-machine', 'grandfather-clock', 'armchair', 'spotlight', 'toilet', 'bathtub', 'toilet-roll', 'sound-altar', 'exhibit-entry', 'movie-podium', 'pegboard', 'garage-button', 'toolbox'];
+    public const MODELS = ['radio', 'table-lamp', 'slot-machine', 'fridge', 'oven', 'microwave', 'washing-machine', 'grandfather-clock', 'armchair', 'spotlight', 'toilet', 'bathtub', 'toilet-roll', 'sound-altar', 'exhibit-entry', 'movie-podium', 'pegboard', 'garage-button', 'toolbox', 'urinal'];
 
     /** What a model that stands on the floor takes up, per unit of its
      * size: `w` across and `d` out from the wall, three/footprints.js's (a
@@ -289,6 +289,7 @@ final class GamesWorld
         'pegboard' => ['w' => 1.6, 'd' => 0.06],
         'garage-button' => ['w' => 0.62, 'd' => 0.12],
         'toolbox' => ['w' => 1.5, 'd' => 0.75],
+        'urinal' => ['w' => 0.42, 'd' => 0.36],
     ];
 
     /** Frames a wall picture or a room's photo can hang in (its
@@ -565,8 +566,9 @@ final class GamesWorld
                 // A compact footprint gives the fixtures room to breathe
                 // without making the bathroom feel like a hallway.
                 'size' => $bathroom,
-                // Start in the open aisle between the bath and toilet.
-                'spawn' => ['x' => 500, 'z' => 180],
+                // Start in the open aisle between the bath and the toilet and
+                // urinal, clear of them so he doesn't hide them.
+                'spawn' => ['x' => 330, 'z' => 200],
                 'walls' => ['back' => 'tiles', 'front' => 'tiles', 'floor' => 'tiles'],
                 'lights' => [self::lamp('lamp', 240, 280, 0)],
             ], [
@@ -581,6 +583,9 @@ final class GamesWorld
                 // The plumber's toolbox, left on the floor by the right wall:
                 // the poop is stuck, and the Butt needs fixing.
                 self::onWall('right', $bathroom, self::minigame('butts-not-working', 300, 20, '🧰', ['size' => 70, 'model' => 'toolbox', 'titled' => false])),
+                // The urinal on the back wall beside the toilet, as in a
+                // real bathroom: Water in the Stomach.
+                self::minigame('water-in-the-stomach', 515, 0, '🚽', ['size' => 170, 'model' => 'urinal', 'titled' => false, 'blocksMovement' => true]),
             ]),
             'house.bedroom' => self::room('house_bedroom', [
                 'size' => ['w' => 900, 'd' => 500],

@@ -473,6 +473,22 @@ class GamesWorldScenesTest extends TestCase
         $this->assertSame(['scene' => 'house.bathroom', 'spot' => 'butts-not-working'], GamesWorld::whereIs('minigame', 'butts-not-working'));
     }
 
+    public function test_the_bathroom_has_water_in_the_stomach_at_the_urinal(): void
+    {
+        $urinal = collect(GamesWorld::scenes()['house.bathroom']['interactables'])->firstWhere('minigame', 'water-in-the-stomach');
+
+        $this->assertSame('minigame', $urinal['type']);
+        $this->assertSame('Water in the Stomach', $urinal['label']);
+        $this->assertSame('urinal', $urinal['model']);
+        $this->assertSame('You got :score points!', $urinal['score']);
+        $this->assertFalse($urinal['titled']);
+        // On the back wall beside the toilet, as in a real bathroom.
+        $toilet = collect(GamesWorld::scenes()['house.bathroom']['interactables'])->firstWhere('id', 'boom');
+        $this->assertArrayNotHasKey('wall', $urinal);
+        $this->assertLessThan(300, abs($toilet['x'] - $urinal['x']));
+        $this->assertSame(['scene' => 'house.bathroom', 'spot' => 'water-in-the-stomach'], GamesWorld::whereIs('minigame', 'water-in-the-stomach'));
+    }
+
     public function test_gusters_house_is_no_wider_than_the_frame_with_one_switch_for_both_lamps(): void
     {
         $room = GamesWorld::definitions()['guster-house.hall'];
