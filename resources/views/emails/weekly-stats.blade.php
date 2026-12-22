@@ -7,24 +7,17 @@
 
 {{ $recipientSummary }}
 
-@if(! empty($siteStats))
-## Site stats
+## {{ __('messages.weekly_email.contributions') }}
 
-<x-mail::table>
-| Stat | Total | This week |
-| :--- | ----: | --------: |
-@foreach($siteStats['totals'] as $total)
-| {{ $total['label'] }} | {{ number_format($total['value']) }} | {{ is_null($total['change']) ? '—' : ($total['change'] > 0 ? '+' : '') . number_format($total['change']) }} |
+@if(array_sum($contributions) > 0)
+@foreach(array_filter($contributions) as $contribution => $count)
+- **{{ __('messages.weekly_email.'.$contribution) }}:** {{ number_format($count) }}
 @endforeach
-</x-mail::table>
+@else
+{{ __('messages.weekly_email.no_contributions') }}
+@endif
 
-@if(count($siteStats['highlights']) > 0)
-### Highlights
-@foreach($siteStats['highlights'] as $highlight)
-- **{{ $highlight['label'] }}:** {{ $highlight['value'] }}
-@endforeach
-@endif
-@endif
+{{ __('messages.weekly_email.all_stats', ['url' => route('dashboard')]) }}
 
 @if(count($otherUserSummaryLinks) > 0)
 ## Other user summaries

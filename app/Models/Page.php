@@ -3,7 +3,9 @@
 namespace App\Models;
 
 use App\Models\Traits\Blockable;
+use App\Models\Traits\CountsMediaChanges;
 use App\Observers\AiVoiceWarmingObserver;
+use App\Support\PageMedia;
 use Illuminate\Database\Eloquent\Attributes\ObservedBy;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -16,6 +18,7 @@ use Laravel\Scout\Searchable;
 class Page extends Model
 {
     use Blockable;
+    use CountsMediaChanges;
     use HasFactory;
     use Searchable;
 
@@ -35,6 +38,15 @@ class Page extends Model
     protected $casts = [
         'blocked' => 'boolean',
     ];
+
+    public function mediaKind(): string
+    {
+        return match (true) {
+            (bool) $this->video_link => 'youtube_video',
+            $this->media_path !== '' => PageMedia::kind($this),
+            default => 'text_page',
+        };
+    }
 
     public function getMediaPathAttribute($value): string
     {

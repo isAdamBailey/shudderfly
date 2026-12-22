@@ -10,6 +10,7 @@ use App\Jobs\IncrementBookReadCount;
 use App\Models\Book;
 use App\Models\Category;
 use App\Models\Message;
+use App\Models\Page;
 use App\Models\SiteSetting;
 use App\Models\Song;
 use App\Models\User;
@@ -249,8 +250,12 @@ class BookController extends Controller
             }
         }
 
-        $book->pages()->delete();
+        // Through the model, so each page is counted. The search index comes
+        // last, in one call: if it can't be reached, no page is left behind
+        // without its files.
+        Page::withoutSyncingToSearch(fn () => $book->pages->each->delete());
         $book->delete();
+        $book->pages->unsearchable();
 
         return QuietFlash::on(redirect(route('books.index')), __('messages.book.deleted', ['title' => $book->title]));
     }

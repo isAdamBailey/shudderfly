@@ -18,6 +18,14 @@ class Kernel extends ConsoleKernel
     {
         $weeklyTimezone = config('app.local_timezone');
 
+        // Runs whether or not the AI voice is on: pruning never calls the
+        // provider, and clips stored while it was on still need clearing.
+        // Before pages:cleanup-stale, whose report says how many it deleted.
+        $schedule->command('ai-voice:prune')
+            ->weeklyOn(0, '1:30')
+            ->timezone($weeklyTimezone)
+            ->withoutOverlapping();
+
         $schedule->command('pages:cleanup-stale')
             ->weeklyOn(0, '2:00')
             ->timezone($weeklyTimezone)
@@ -33,17 +41,9 @@ class Kernel extends ConsoleKernel
             ->timezone($weeklyTimezone)
             ->withoutOverlapping();
 
-        // Runs the site-statistics aggregation and the AI weekly overviews
-        // itself, in that order, before sending.
+        // Makes the AI weekly overviews itself before sending.
         $schedule->command('send:weekly-stats-mail')
             ->weeklyOn(0, '8:00')
-            ->timezone($weeklyTimezone)
-            ->withoutOverlapping();
-
-        // Runs whether or not the AI voice is on: pruning never calls the
-        // provider, and clips stored while it was on still need clearing.
-        $schedule->command('ai-voice:prune')
-            ->weeklyOn(0, '4:00')
             ->timezone($weeklyTimezone)
             ->withoutOverlapping();
 

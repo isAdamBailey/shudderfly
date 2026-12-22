@@ -47,6 +47,8 @@ const translations = {
         "Busiest upload day: :day, with :count uploads.",
     "stats.busiest_message_day":
         "Busiest message day: :day, with :count messages.",
+    "stats.week_change": ":added added, :deleted deleted this week",
+    "stats.songs": "songs: :count",
     "stats.day.tuesday": "Tuesday",
     "stats.day.friday": "Friday",
 };
@@ -171,5 +173,49 @@ describe("StatsCard speech", () => {
         expect(mockSpeak).toHaveBeenCalledWith(
             "Busiest upload day: Sunday, with 3 uploads."
         );
+    });
+});
+
+describe("StatsCard weekly changes", () => {
+    const mountWith = (lastWeek) =>
+        mount(StatsCard, {
+            props: {
+                stats: { ...stats, numberOfAiVoiceClips: 900, lastWeek },
+            },
+        });
+
+    it("shows what changed under a total, and says it", async () => {
+        mockSpeak.mockClear();
+        const wrapper = mountWith({
+            song: { added: 6, deleted: 2 },
+            sound: { added: 0, deleted: 0 },
+            ai_voice_clip: { added: 1200, deleted: 8 },
+        });
+
+        expect(wrapper.text()).toContain("6 added, 2 deleted this week");
+        expect(wrapper.text()).toContain("1,200 added, 8 deleted this week");
+        expect(wrapper.text()).not.toContain("0 added, 0 deleted");
+
+        await wrapper.find('[aria-label="Speak songs"]').trigger("click");
+        expect(mockSpeak).toHaveBeenCalledWith(
+            "songs: 20. 6 added, 2 deleted this week"
+        );
+    });
+
+    it("counts every kind of page under Pages", () => {
+        const wrapper = mountWith({
+            picture: { added: 3, deleted: 1 },
+            youtube_video: { added: 1, deleted: 0 },
+            text_page: { added: 1, deleted: 1 },
+        });
+
+        expect(wrapper.text()).toContain("5 added, 2 deleted this week");
+    });
+
+    it("leaves out totals an older snapshot doesn't have", () => {
+        const wrapper = mountWith({});
+
+        expect(wrapper.text()).toContain("media_report.ai_voice_clip");
+        expect(wrapper.text()).not.toContain("media_report.voice_message");
     });
 });

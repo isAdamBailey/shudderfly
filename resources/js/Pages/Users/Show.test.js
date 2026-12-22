@@ -594,4 +594,32 @@ describe("UserShow", () => {
             );
         });
     });
+
+    it("shows owners what they added this week, leaving out zeros", () => {
+        const mountOwner = (weeklyContributions) =>
+            mount(UserShow, {
+                props: {
+                    profileUser,
+                    stats,
+                    isOwner: true,
+                    weeklyContributions,
+                },
+                global: {
+                    stubs: {
+                        BreezeAuthenticatedLayout: {
+                            template:
+                                "<div><slot name='header' /><slot /></div>",
+                        },
+                    },
+                },
+            }).get('[data-testid="weekly-contributions"]');
+
+        const active = mountOwner({ books_last_week: 2, comments_made: 0 });
+        expect(active.text()).toContain("weekly_email.books_last_week");
+        expect(active.text()).not.toContain("weekly_email.comments_made");
+
+        expect(mountOwner({ books_last_week: 0 }).text()).toContain(
+            "weekly_email.no_contributions"
+        );
+    });
 });

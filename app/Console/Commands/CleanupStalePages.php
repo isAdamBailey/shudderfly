@@ -4,6 +4,7 @@ namespace App\Console\Commands;
 
 use App\Mail\StalePagesCleanupMail;
 use App\Models\Book;
+use App\Models\MediaChange;
 use App\Models\Page;
 use App\Support\AiVoice;
 use App\Support\SuperAdmins;
@@ -40,7 +41,7 @@ class CleanupStalePages extends Command
             ->where('read_count', '<', self::READ_SCORE_THRESHOLD)
             ->where('created_at', '<', $cutoffDate)
             ->whereNotIn('id', Book::query()->whereNotNull('cover_page')->select('cover_page'))
-            ->select(['id', 'book_id', 'media_path', 'media_poster'])
+            ->select(['id', 'book_id', 'media_path', 'media_poster', 'video_link'])
             ->chunkById(100, function ($pages) use (&$bookIds, &$deletedPages, &$deletedAssets) {
                 foreach ($pages as $page) {
                     $bookIds[$page->book_id] = true;
@@ -75,7 +76,11 @@ class CleanupStalePages extends Command
         $this->info("Deleted {$deletedBooks} empty book(s).");
         $this->info("Completed in {$duration} second(s).");
 
-        $this->mailReport([
+        // Counted since the last report that was sent, not over a rolling week,
+        // so a change made around the time of a report is told exactly once.
+        $lastChangeId = (int) MediaChange::max('id');
+
+        $sent = $this->mailReport([
             'readScoreThreshold' => self::READ_SCORE_THRESHOLD,
             'cutoffDate' => $cutoffDate->toDayDateTimeString(),
             'deletedPages' => $deletedPages,
@@ -83,15 +88,22 @@ class CleanupStalePages extends Command
             'deletedBooks' => $deletedBooks,
             'duration' => $duration,
             'aiVoice' => $this->aiVoiceUsage(),
+            'media' => MediaChange::totals(MediaChange::unreported($lastChangeId)),
         ]);
+
+        if ($sent) {
+            MediaChange::unreported($lastChangeId)->update(['reported_at' => now()]);
+        }
 
         return Command::SUCCESS;
     }
 
     /**
+     * Whether the report reached anyone.
+     *
      * @param  array<string, mixed>  $report
      */
-    private function mailReport(array $report): void
+    private function mailReport(array $report): bool
     {
         // Maintenance reports go to super admins only.
         $recipients = SuperAdmins::recipients();
@@ -99,14 +111,17 @@ class CleanupStalePages extends Command
         if ($recipients->isEmpty()) {
             $this->warn('No super admin users found; skipping report email.');
 
-            return;
+            return false;
         }
+
+        $sent = false;
 
         // The deletions have already happened by now, so a mail failure must
         // not abort the command or skip the remaining recipients.
         foreach ($recipients as $recipient) {
             try {
                 Mail::to($recipient->email)->send(new StalePagesCleanupMail($report));
+                $sent = true;
 
                 $this->info("Report emailed to {$recipient->email}.");
             } catch (Throwable $e) {
@@ -115,6 +130,8 @@ class CleanupStalePages extends Command
                 $this->error("Failed to email report to {$recipient->email}: {$e->getMessage()}");
             }
         }
+
+        return $sent;
     }
 
     /**

@@ -20,7 +20,8 @@ class WeeklyStatsMail extends Mailable
 
     public array $otherUserSummaryLinks;
 
-    public array $siteStats;
+    /** @var array<string, int> UserWeeklyOverviewService::weeklyContributions() */
+    public array $contributions;
 
     /**
      * Create a new message instance.
@@ -29,12 +30,12 @@ class WeeklyStatsMail extends Mailable
         User $user,
         string $recipientSummary,
         array $otherUserSummaryLinks,
-        array $siteStats = []
+        array $contributions = []
     ) {
         $this->user = $user;
         $this->recipientSummary = $recipientSummary;
         $this->otherUserSummaryLinks = $otherUserSummaryLinks;
-        $this->siteStats = $siteStats;
+        $this->contributions = $contributions;
     }
 
     /**
@@ -58,7 +59,7 @@ class WeeklyStatsMail extends Mailable
                 'user' => $this->user,
                 'recipientSummary' => $this->recipientSummary,
                 'otherUserSummaryLinks' => $this->otherUserSummaryLinks,
-                'siteStats' => $this->siteStats,
+                'contributions' => $this->contributions,
             ],
         );
     }

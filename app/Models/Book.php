@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Models\Traits\CountsMediaChanges;
 use App\Observers\AiVoiceWarmingObserver;
 use Illuminate\Database\Eloquent\Attributes\ObservedBy;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -15,6 +16,7 @@ use Spatie\Sluggable\SlugOptions;
 #[ObservedBy(AiVoiceWarmingObserver::class)]
 class Book extends Model
 {
+    use CountsMediaChanges;
     use HasFactory;
     use HasSlug;
     use Searchable;
@@ -22,6 +24,11 @@ class Book extends Model
     protected $fillable = [
         'title', 'excerpt', 'author', 'read_count', 'category_id', 'cover_page', 'latitude', 'longitude',
     ];
+
+    public function mediaKind(): string
+    {
+        return 'book';
+    }
 
     public function pages(): HasMany
     {

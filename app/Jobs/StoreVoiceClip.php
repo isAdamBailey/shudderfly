@@ -2,6 +2,7 @@
 
 namespace App\Jobs;
 
+use App\Models\MediaChange;
 use App\Models\Message;
 use App\Models\MessageComment;
 use Illuminate\Bus\Queueable;
@@ -107,6 +108,7 @@ class StoreVoiceClip implements ShouldQueue
         $disk->delete($this->localRelativePath);
 
         if ($attached) {
+            MediaChange::recordAdded(MediaChange::VOICE_MESSAGE);
             event($owner->refresh()->voiceClipUpdatedEvent());
         }
     }

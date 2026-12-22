@@ -105,6 +105,11 @@ const props = defineProps({
         type: Boolean,
         default: false,
     },
+    // What the owner added in the last week, as in the weekly email.
+    weeklyContributions: {
+        type: Object,
+        default: () => ({}),
+    },
     siteStats: {
         type: Object,
         default: () => ({}),
@@ -164,6 +169,21 @@ const memberSince = computed(() => {
         day: "numeric",
     });
 });
+
+const contributions = computed(() =>
+    Object.entries(props.weeklyContributions).filter(([, count]) => count > 0)
+);
+
+const speakContributions = () => {
+    const list = contributions.value.map(
+        ([key, count]) => `${t(`weekly_email.${key}`)}: ${count}`
+    );
+    speak(
+        `${t("weekly_email.contributions")}. ${
+            list.join(". ") || t("weekly_email.no_contributions")
+        }`
+    );
+};
 
 const regenerateWeeklyOverview = () => {
     if (regenerating.value) return;
@@ -454,6 +474,45 @@ const speakUserSummary = () => {
                                     date: weeklyOverviewGeneratedAt,
                                 })
                             }}
+                        </p>
+                    </div>
+
+                    <!-- What the owner added this week -->
+                    <div
+                        data-testid="weekly-contributions"
+                        class="mt-4 pt-4 border-t border-indigo-500/40 dark:border-indigo-600/40"
+                    >
+                        <div class="flex items-center justify-between gap-3">
+                            <h4 class="text-sm font-semibold text-amber-400">
+                                {{ t("weekly_email.contributions") }}
+                            </h4>
+                            <SpeakButton
+                                :disabled="speaking"
+                                :aria-label="t('weekly_email.contributions')"
+                                icon-class="ri-speak-fill text-lg"
+                                class="flex-shrink-0"
+                                @click="speakContributions"
+                            />
+                        </div>
+                        <dl
+                            v-if="contributions.length"
+                            class="mt-2 flex flex-wrap gap-x-8 gap-y-3"
+                        >
+                            <div
+                                v-for="[key, count] in contributions"
+                                :key="key"
+                                class="flex flex-col-reverse"
+                            >
+                                <dt class="text-xs text-indigo-200">
+                                    {{ t(`weekly_email.${key}`) }}
+                                </dt>
+                                <dd class="text-2xl font-bold text-indigo-50">
+                                    {{ count.toLocaleString() }}
+                                </dd>
+                            </div>
+                        </dl>
+                        <p v-else class="mt-1 text-sm text-indigo-50">
+                            {{ t("weekly_email.no_contributions") }}
                         </p>
                     </div>
 
