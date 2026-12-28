@@ -20,6 +20,7 @@ use App\Http\Controllers\SettingsController;
 use App\Http\Controllers\SoundsController;
 use App\Http\Controllers\UnblockRequestController;
 use App\Http\Controllers\UserController;
+use App\Http\Controllers\WaveController;
 use App\Http\Controllers\WorldClockController;
 use App\Http\Controllers\YouTubeProxyController;
 use App\Support\ClonedVoices;
@@ -57,6 +58,12 @@ Route::middleware('auth')->group(function () {
     })->name('rules');
 
     Route::get('/users/{user:email}', [UserController::class, 'show'])->name('users.show');
+
+    // Its own limit's name, so waves don't share a count with the other
+    // throttled routes. The wait between waves at one person is the controller's.
+    Route::post('/waves/{user}', [WaveController::class, 'store'])
+        ->middleware('throttle:30,1,waves')
+        ->name('waves.store');
 
     Route::get('/photos', [PageController::class, 'index'])->name('pictures.index');
 

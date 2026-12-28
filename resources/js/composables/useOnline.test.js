@@ -1,0 +1,221 @@
+import WaveOverlay from "@/Components/WaveOverlay.vue";
+import OnlineList from "@/Layouts/Nav/OnlineList.vue";
+import { speakPhrase } from "@/composables/speechPlayback";
+import {
+    LINGER_MS,
+    WAVE_EVERY_MS,
+    WAVE_SHOWN_MS,
+    WAVE_WAITS_MS,
+    useOnline,
+} from "@/composables/useOnline";
+import { setDocumentVisibility } from "@/vitest.setup";
+import { mount } from "@vue/test-utils";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { nextTick, reactive } from "vue";
+
+const mockPage = { props: reactive({}) };
+
+vi.mock("@inertiajs/vue3", () => ({ usePage: () => mockPage }));
+vi.mock("@/composables/speechPlayback", () => ({ speakPhrase: vi.fn() }));
+
+const ME = { id: 1, name: "Me", avatar: null };
+const MOM = { id: 2, name: "Mom", avatar: null };
+const DAD = { id: 3, name: "Dad", avatar: null };
+
+let presence;
+let hearWave;
+let wrappers;
+
+function use(component) {
+    const state = {};
+    const wrapper = mount(
+        component ?? {
+            template: "<div />",
+            setup: () => void Object.assign(state, useOnline()),
+        },
+        { global: { stubs: { teleport: true, Avatar: true } } }
+    );
+    wrappers.push(wrapper);
+    return { wrapper, state };
+}
+
+const names = (state) => state.others.value.map((p) => p.name);
+let waveCount = 0;
+const waveFrom = (from) => hearWave({ id: `wave-${++waveCount}`, from });
+
+beforeEach(() => {
+    vi.useFakeTimers();
+    vi.clearAllMocks();
+    wrappers = [];
+    presence = {};
+    mockPage.props.auth = { user: ME };
+    mockPage.props.settings = { world_together_enabled: "1" };
+    mockPage.props.translations = {
+        "waves.waving": ":name is waving at you!",
+    };
+    const channel = {};
+    for (const event of ["here", "joining", "leaving", "error"]) {
+        channel[event] = (fn) => {
+            presence[event] = fn;
+            return channel;
+        };
+    }
+    window.Echo = {
+        join: vi.fn(() => channel),
+        private: vi.fn(() => ({ listen: (_, fn) => (hearWave = fn) })),
+        leave: vi.fn(),
+    };
+    window.axios = { post: vi.fn(() => Promise.resolve()) };
+    global.route = (name, id) => `${name}/${id}`;
+});
+
+afterEach(() => {
+    setDocumentVisibility("visible");
+    wrappers.forEach((w) => w.unmount());
+    vi.runAllTimers();
+    vi.useRealTimers();
+    delete window.Echo;
+});
+
+describe("who's online", () => {
+    it("lists everyone else by name as they come and go", () => {
+        const { state } = use();
+        presence.here([ME, MOM]);
+        presence.joining(DAD);
+        expect(names(state)).toEqual(["Dad", "Mom"]);
+        presence.leaving(MOM);
+        expect(names(state)).toEqual(["Dad"]);
+    });
+
+    it("stays joined while one page's layout gives way to the next", () => {
+        use().wrapper.unmount();
+        vi.advanceTimersByTime(LINGER_MS - 1);
+        use();
+        vi.advanceTimersByTime(LINGER_MS * 2);
+
+        expect(window.Echo.join).toHaveBeenCalledTimes(1);
+        expect(window.Echo.leave).not.toHaveBeenCalled();
+    });
+
+    it("leaves once no page wants it", () => {
+        use().wrapper.unmount();
+        vi.advanceTimersByTime(LINGER_MS);
+        expect(window.Echo.leave).toHaveBeenCalledWith("online");
+        expect(window.Echo.leave).toHaveBeenCalledWith("waves.1");
+    });
+
+    it("never joins with the setting off, and leaves when it goes off", async () => {
+        mockPage.props.settings = { world_together_enabled: "0" };
+        const { state } = use();
+        expect(window.Echo.join).not.toHaveBeenCalled();
+
+        mockPage.props.settings = { world_together_enabled: "1" };
+        await nextTick();
+        presence.here([ME, MOM]);
+        expect(names(state)).toEqual(["Mom"]);
+
+        mockPage.props.settings = { world_together_enabled: "0" };
+        await nextTick();
+        expect(names(state)).toEqual([]);
+        expect(window.Echo.leave).toHaveBeenCalledWith("online");
+    });
+
+    it("leaves on logging out", async () => {
+        use();
+        mockPage.props.auth = { user: null };
+        await nextTick();
+        expect(window.Echo.leave).toHaveBeenCalledWith("waves.1");
+    });
+});
+
+describe("waving at someone", () => {
+    it("waves from the list, then waits before the next", async () => {
+        const { wrapper } = use(OnlineList);
+        presence.here([ME, MOM]);
+        await nextTick();
+        const button = wrapper.get("button");
+
+        await button.trigger("click");
+        await button.trigger("click");
+        expect(window.axios.post).toHaveBeenCalledTimes(1);
+        expect(window.axios.post).toHaveBeenCalledWith("waves.store/2");
+        expect(button.text()).toBe("waves.waved");
+
+        await vi.advanceTimersByTimeAsync(WAVE_EVERY_MS);
+        await button.trigger("click");
+        expect(window.axios.post).toHaveBeenCalledTimes(2);
+    });
+
+    it("can be tried again at once when it didn't go", async () => {
+        window.axios.post.mockRejectedValueOnce(new Error("offline"));
+        const { state } = use();
+        await state.waveAt(2);
+        expect(state.waved[2]).toBeUndefined();
+    });
+});
+
+describe("being waved at", () => {
+    it("shows and says who, once, across a page change, then goes", async () => {
+        const first = use(WaveOverlay);
+        waveFrom(MOM);
+        await nextTick();
+        expect(first.wrapper.text()).toContain("Mom is waving at you!");
+
+        first.wrapper.unmount();
+        const { wrapper } = use(WaveOverlay);
+        expect(wrapper.text()).toContain("Mom is waving at you!");
+        expect(speakPhrase).toHaveBeenCalledTimes(1);
+        expect(speakPhrase).toHaveBeenCalledWith("Mom is waving at you!");
+
+        await vi.advanceTimersByTimeAsync(WAVE_SHOWN_MS);
+        expect(wrapper.find('[data-test="wave"]').exists()).toBe(false);
+    });
+
+    it("waves back", async () => {
+        const { wrapper } = use(WaveOverlay);
+        waveFrom(MOM);
+        await nextTick();
+        await wrapper.findAll("button").at(-1).trigger("click");
+        expect(window.axios.post).toHaveBeenCalledWith("waves.store/2");
+        expect(wrapper.find('[data-test="wave"]').exists()).toBe(false);
+    });
+
+    it("shows several one after another", () => {
+        const { state } = use();
+        waveFrom(MOM);
+        waveFrom(DAD);
+        expect(state.wave.value.from.name).toBe("Mom");
+        vi.advanceTimersByTime(WAVE_SHOWN_MS);
+        expect(state.wave.value.from.name).toBe("Dad");
+    });
+
+    it("waits for a hidden tab to be looked at, but not for long", () => {
+        const { state } = use();
+        setDocumentVisibility("hidden");
+        waveFrom(MOM);
+        expect(state.wave.value).toBeNull();
+        expect(speakPhrase).not.toHaveBeenCalled();
+        vi.advanceTimersByTime(WAVE_WAITS_MS / 2);
+        waveFrom(DAD);
+        vi.advanceTimersByTime(WAVE_WAITS_MS / 2);
+
+        setDocumentVisibility("visible");
+        expect(state.wave.value.from.name).toBe("Dad");
+        vi.advanceTimersByTime(WAVE_SHOWN_MS);
+        expect(state.wave.value).toBeNull();
+    });
+
+    it("drops one another tab has shown", () => {
+        const { state } = use();
+        setDocumentVisibility("hidden");
+        waveFrom(MOM);
+        window.dispatchEvent(
+            new StorageEvent("storage", {
+                key: "waves.shown",
+                newValue: `wave-${waveCount}`,
+            })
+        );
+        setDocumentVisibility("visible");
+        expect(state.wave.value).toBeNull();
+    });
+});

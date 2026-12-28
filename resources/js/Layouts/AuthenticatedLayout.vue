@@ -2,6 +2,7 @@
 import FlashMessage from "@/Components/Flash.vue";
 import GhostDrift from "@/Components/GhostDrift.vue";
 import MusicFlyout from "@/Components/Music/MusicFlyout.vue";
+import WaveOverlay from "@/Components/WaveOverlay.vue";
 import { useMusicPlayer } from "@/composables/useMusicPlayer";
 import { usePusherNotifications } from "@/composables/usePusherNotifications";
 import { usePushNotifications } from "@/composables/usePushNotifications";
@@ -136,6 +137,8 @@ watch(
         </div>
 
         <MusicFlyout />
+
+        <WaveOverlay />
 
         <GhostDrift />
     </div>
