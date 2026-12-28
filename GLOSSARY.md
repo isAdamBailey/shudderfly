@@ -5,8 +5,16 @@ A family picture-book site: people make books of pages, read them aloud, and pla
 ## Being here together
 
 **Online**:
-Having the site open right now, on any page, even in a tab that isn't in front. It says nothing about which page.
+Having the site open right now, on any page, even in a tab that isn't in front. It says nothing about which page, except that someone is in the Games World, and where.
 _Avoid_: active, available, last seen
+
+**Join**:
+Going to where someone is in the Games World, from any other page, and following them there.
+_Avoid_: teleport, visit
+
+**Follow**:
+Walking after someone from room to room while you're both in the Games World.
+_Avoid_: track, chase
 
 **Wave**:
 One person getting another's attention wherever they are on the site. It happens now or not at all: nothing is saved, and only someone online gets it.

@@ -10,13 +10,17 @@ import {
 } from "@/composables/useOnline";
 import { setDocumentVisibility } from "@/vitest.setup";
 import { trackMicrophone } from "@/utils/microphone";
+import { router } from "@inertiajs/vue3";
 import { mount } from "@vue/test-utils";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { nextTick, reactive } from "vue";
 
 const mockPage = { props: reactive({}) };
 
-vi.mock("@inertiajs/vue3", () => ({ usePage: () => mockPage }));
+vi.mock("@inertiajs/vue3", () => ({
+    usePage: () => mockPage,
+    router: { visit: vi.fn() },
+}));
 vi.mock("@/composables/speechPlayback", () => ({ speakPhrase: vi.fn() }));
 
 const ME = { id: 1, name: "Me", avatar: null };
@@ -61,6 +65,12 @@ beforeEach(() => {
             return channel;
         };
     }
+    channel.whisper = vi.fn();
+    channel.listenForWhisper = (event, fn) => {
+        presence[event] = fn;
+        return channel;
+    };
+    presence.whisper = channel.whisper;
     window.Echo = {
         join: vi.fn(() => channel),
         private: vi.fn(() => ({
@@ -73,7 +83,10 @@ beforeEach(() => {
         leave: vi.fn(),
     };
     window.axios = { post: vi.fn(() => Promise.resolve()) };
-    global.route = (name, id) => `${name}/${id}`;
+    global.route = (name, params) =>
+        `${name}/${
+            typeof params === "object" ? JSON.stringify(params) : params
+        }`;
 });
 
 afterEach(() => {
@@ -168,6 +181,80 @@ describe("a channel that refused us", () => {
         window.Echo = echo;
         use();
         expect(echo.join).toHaveBeenCalledTimes(1);
+    });
+});
+
+describe("where people are in the Games World", () => {
+    const told = () => presence.whisper.mock.calls;
+
+    it("tells everyone the scene you're in, each new one, and that you left", () => {
+        const { state } = use();
+        presence.here([ME, MOM]);
+        state.setPlace("road");
+        state.setPlace("road");
+        state.setPlace("house.hall");
+        state.setPlace(null);
+        expect(told()).toEqual([
+            ["place", { scene: "road" }],
+            ["place", { scene: "house.hall" }],
+            ["place", { scene: null }],
+        ]);
+    });
+
+    it("says nothing alone or outside the world, and tells whoever comes", () => {
+        const { state } = use();
+        presence.here([ME]);
+        presence.joining(DAD);
+        presence.leaving(DAD);
+        state.setPlace("road");
+        expect(told()).toEqual([]);
+        presence.joining(MOM);
+        expect(told()).toEqual([["place", { scene: "road" }]]);
+    });
+
+    it("tells them once a hidden tab is back", () => {
+        const { state } = use();
+        presence.here([ME, MOM]);
+        setDocumentVisibility("hidden");
+        state.setPlace("road");
+        expect(told()).toEqual([]);
+        setDocumentVisibility("visible");
+        expect(told()).toEqual([["place", { scene: "road" }]]);
+    });
+
+    it("keeps each person's scene until they leave it, or go", () => {
+        const { state } = use();
+        const scene = () => state.others.value[0].scene;
+        presence.here([ME, MOM]);
+        expect(scene()).toBeNull();
+        presence.place({ scene: "road" }, { user_id: "2" });
+        expect(scene()).toBe("road");
+        presence.place({ scene: ["house.hall"] }, { user_id: 2 });
+        presence.place(null, { user_id: 2 });
+        presence.place({ scene: "<b>" }, { user_id: 2 });
+        expect(scene()).toBe("road");
+        presence.place({ scene: null }, { user_id: 2 });
+        expect(scene()).toBeNull();
+
+        presence.place({ scene: "road" }, { user_id: 2 });
+        presence.leaving(MOM);
+        presence.joining(MOM);
+        expect(scene()).toBeNull();
+    });
+
+    it("joins someone where they are, from any page", async () => {
+        const { wrapper } = use(OnlineList);
+        presence.here([ME, MOM, DAD]);
+        presence.place({ scene: "house.hall" }, { user_id: 2 });
+        await nextTick();
+
+        const joins = wrapper.findAll('[data-test="join"]');
+        expect(joins).toHaveLength(1);
+        await joins[0].trigger("click");
+        expect(router.visit).toHaveBeenCalledWith(
+            'games.index/{"scene":"house.hall","with":2}'
+        );
+        expect(wrapper.emitted("close")).toHaveLength(1);
     });
 });
 

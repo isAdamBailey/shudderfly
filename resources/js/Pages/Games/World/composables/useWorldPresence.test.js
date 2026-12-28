@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { ref } from "vue";
 import {
     NOTE_BATCH,
     NOTE_CROWD,
@@ -48,15 +49,23 @@ describe("useWorldPresence", () => {
         delete window.broadcastChannelPrefix;
     });
 
-    it("joins the roster channel when enabled", () => {
-        useWorldPresence({ enabled: true }).join();
+    /** Enabled, and standing on the road. */
+    function onRoad() {
+        const presence = useWorldPresence({ enabled: true });
+        presence.enterScene("road");
+        return presence;
+    }
+
+    it("joins the scene you're in when enabled", () => {
+        onRoad().join();
 
         expect(echo.join).toHaveBeenCalledOnce();
-        expect(echo.join).toHaveBeenCalledWith("testing.world");
+        expect(echo.join).toHaveBeenCalledWith("testing.world.road");
     });
 
     it("joins nothing while the switch is off", () => {
         const presence = useWorldPresence({ enabled: false });
+        presence.enterScene("road");
         presence.join();
         presence.leave();
         vi.runAllTimers();
@@ -66,72 +75,16 @@ describe("useWorldPresence", () => {
     });
 
     it("joins only once", () => {
-        const presence = useWorldPresence({ enabled: true });
+        const presence = onRoad();
         presence.join();
         presence.join();
 
         expect(echo.join).toHaveBeenCalledOnce();
     });
 
-    it("keeps the roster as people arrive and leave", () => {
-        const { members, join } = useWorldPresence({ enabled: true });
-        join();
-
-        const { handlers } = echo.channels["testing.world"];
-        handlers.here([{ id: 1, name: "Me" }]);
-        handlers.joining({ id: 2, name: "Friend" });
-        handlers.joining({ id: 2, name: "Friend" });
-        expect(members.value).toEqual([
-            { id: 1, name: "Me" },
-            { id: 2, name: "Friend" },
-        ]);
-
-        handlers.leaving({ id: 2, name: "Friend" });
-        expect(members.value).toEqual([{ id: 1, name: "Me" }]);
-    });
-
-    it("is ready once the roster says who's there, and not once refused", () => {
-        vi.spyOn(console, "warn").mockImplementation(() => {});
-        const { ready, join } = useWorldPresence({ enabled: true });
-        join();
-        expect(ready.value).toBe(false);
-
-        const { handlers } = echo.channels["testing.world"];
-        handlers.here([{ id: 1, name: "Me" }]);
-        expect(ready.value).toBe(true);
-
-        handlers.error({ status: 403 });
-        expect(ready.value).toBe(false);
-    });
-
-    it("sees nobody when the roster refuses it", () => {
-        vi.spyOn(console, "warn").mockImplementation(() => {});
-        const { members, join, leave } = useWorldPresence({ enabled: true });
-        join();
-        const { handlers } = echo.channels["testing.world"];
-        handlers.here([{ id: 1, name: "Me" }]);
-
-        handlers.error({ status: 403 });
-        expect(members.value).toEqual([]);
-
-        leave();
-        expect(echo.leave).toHaveBeenCalledWith("testing.world");
-    });
-
-    it("leaves the roster and forgets it", () => {
-        const { members, join, leave } = useWorldPresence({ enabled: true });
-        join();
-        echo.channels["testing.world"].handlers.here([{ id: 1, name: "Me" }]);
-
-        leave();
-
-        expect(echo.leave).toHaveBeenCalledWith("testing.world");
-        expect(members.value).toEqual([]);
-    });
-
     it("waits for Echo to arrive", () => {
         delete window.Echo;
-        useWorldPresence({ enabled: true }).join();
+        onRoad().join();
 
         window.Echo = echo;
         vi.advanceTimersByTime(500);
@@ -141,7 +94,7 @@ describe("useWorldPresence", () => {
 
     it("gives up quietly when Echo never arrives", () => {
         delete window.Echo;
-        const presence = useWorldPresence({ enabled: true });
+        const presence = onRoad();
         presence.join();
         vi.runAllTimers();
 
@@ -155,7 +108,7 @@ describe("useWorldPresence", () => {
 
     it("stops waiting for Echo once the world is left", () => {
         delete window.Echo;
-        const presence = useWorldPresence({ enabled: true });
+        const presence = onRoad();
         presence.join();
         presence.leave();
 
@@ -205,13 +158,10 @@ describe("useWorldPresence on the street", () => {
     const moves = (road) =>
         road.whisper.mock.calls.filter(([event]) => event === "move");
 
-    it("joins the scene's channel along with the roster", () => {
+    it("joins the scene's channel", () => {
         onTheRoad();
 
-        expect(echo.join.mock.calls.map(([name]) => name)).toEqual([
-            "testing.world",
-            SCENE,
-        ]);
+        expect(echo.join.mock.calls).toEqual([[SCENE]]);
     });
 
     it("says where you are on arrival", () => {
@@ -493,7 +443,6 @@ describe("useWorldPresence on the roster", () => {
     const ME = { id: 1, name: "Me" };
     const FRIEND = { id: 2, name: "Friend" };
     const SCENES = ["road", "house.hall"];
-    const standing = { x: 300, z: 0, lane: 0, facing: 1, moving: 0 };
     let echo;
 
     beforeEach(() => {
@@ -509,94 +458,46 @@ describe("useWorldPresence on the roster", () => {
         delete window.broadcastChannelPrefix;
     });
 
-    /** In the world with `people`, on the road at `standing`. */
-    function inTheWorld(people = [ME, FRIEND]) {
+    it("says which scene you're in, and that you've left", () => {
+        const online = {
+            others: ref([]),
+            ready: ref(true),
+            setPlace: vi.fn(),
+        };
         const presence = useWorldPresence({
             enabled: true,
             me: ME.id,
             scenes: SCENES,
+            online,
         });
         presence.enterScene("road");
         presence.join();
-        presence.move(standing);
-        const roster = echo.channels["testing.world"];
-        roster.handlers.here(people);
-        return { presence, roster };
-    }
-
-    const places = (roster) =>
-        roster.whisper.mock.calls.filter(([event]) => event === "place");
-
-    it("tells the roster which scene you're in, once", () => {
-        const { presence, roster } = inTheWorld();
-        presence.move({ ...standing, x: 900, moving: 1 });
-
-        expect(places(roster)).toEqual([["place", { scene: "road" }]]);
-    });
-
-    it("tells it again in a new scene, straight away", () => {
-        const { presence, roster } = inTheWorld();
-
         presence.enterScene("house.hall");
+        presence.leave();
 
-        expect(places(roster)[1]).toEqual(["place", { scene: "house.hall" }]);
-    });
-
-    it("tells the roster once the tab is back, if it was hidden", () => {
-        let hidden = true;
-        vi.spyOn(document, "hidden", "get").mockImplementation(() => hidden);
-        const { roster } = inTheWorld();
-        expect(places(roster)).toEqual([]);
-
-        hidden = false;
-        document.dispatchEvent(new Event("visibilitychange"));
-
-        expect(places(roster)).toEqual([["place", { scene: "road" }]]);
-        vi.restoreAllMocks();
-    });
-
-    it("tells nobody alone, and tells whoever joins", () => {
-        const { roster } = inTheWorld([ME]);
-        expect(roster.whisper).not.toHaveBeenCalled();
-
-        roster.handlers.joining(FRIEND);
-
-        expect(places(roster)).toHaveLength(1);
-    });
-
-    it("keeps everyone else's scene, and forgets theirs when they go", () => {
-        const { presence, roster } = inTheWorld();
-        expect(presence.roster.value).toEqual([
-            { id: 2, name: "Friend", scene: null },
+        expect(online.setPlace.mock.calls).toEqual([
+            ["road"],
+            ["house.hall"],
+            [null],
         ]);
-
-        roster.handlers.whispers.place(
-            { scene: "house.hall" },
-            { user_id: "2" }
-        );
-        expect(presence.roster.value).toEqual([
-            { id: 2, name: "Friend", scene: "house.hall" },
-        ]);
-
-        roster.handlers.leaving(FRIEND);
-        roster.handlers.joining(FRIEND);
-        expect(presence.roster.value[0].scene).toBeNull();
     });
 
-    it("drops a place for an unknown scene, or from a stranger", () => {
-        const { presence, roster } = inTheWorld();
-        const { place } = roster.handlers.whispers;
+    it("has those online who are in a scene it knows, and only while on", () => {
+        const hall = { ...FRIEND, scene: "house.hall" };
+        const online = {
+            others: ref([
+                hall,
+                { id: 3, name: "Reading", scene: null },
+                { id: 4, name: "Lost", scene: "constructor" },
+            ]),
+            ready: ref(true),
+            setPlace: vi.fn(),
+        };
+        const presence = (enabled) =>
+            useWorldPresence({ enabled, scenes: SCENES, online });
 
-        place({ scene: "house.attic" }, { user_id: 2 });
-        place({ scene: "constructor" }, { user_id: 2 });
-        place({ scene: ["road"] }, { user_id: 2 });
-        place(null, { user_id: 2 });
-        place({ scene: "road" }, { user_id: 99 });
-        place({ scene: "road" }, { user_id: 1 });
-
-        expect(presence.roster.value).toEqual([
-            { id: 2, name: "Friend", scene: null },
-        ]);
+        expect(presence(true).roster.value).toEqual([hall]);
+        expect(presence(false).roster.value).toEqual([]);
     });
 });
 
@@ -972,7 +873,7 @@ describe("useWorldPresence's notes", () => {
         off.enterScene("cockroach.music");
         off.join();
         off.note(DRUM);
-        expect(echo.join).toHaveBeenCalledTimes(4);
+        expect(echo.join).toHaveBeenCalledTimes(2);
     });
 
     it("hears someone else's notes as far apart as they were played", () => {

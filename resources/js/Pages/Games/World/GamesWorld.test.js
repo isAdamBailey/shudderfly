@@ -1,3 +1,5 @@
+import { stop as stopOnline } from "@/composables/useOnline";
+import OnlineList from "@/Layouts/Nav/OnlineList.vue";
 import { router as inertia, usePage } from "@inertiajs/vue3";
 import { flushPromises, mount } from "@vue/test-utils";
 import axios from "axios";
@@ -1621,8 +1623,18 @@ describe("GamesWorld together", () => {
     // Echo with a channel per name that keeps its callbacks, so a test can
     // play people arriving and whispering. No Pusher connection is opened.
     let channels;
+    // The header's list of who's online, open, as the world's page has it.
+    let list = null;
+    const openList = () =>
+        (list = mount(OnlineList, {
+            props: { open: true },
+            global: {
+                stubs: { Avatar: true, UserTagList: false },
+            },
+        }));
 
     beforeEach(() => {
+        stopOnline();
         channels = {};
         echo = {
             join: vi.fn((name) => {
@@ -1640,12 +1652,23 @@ describe("GamesWorld together", () => {
                 channels[name] = channel;
                 return channel;
             }),
+            private: vi.fn(() => ({
+                listen() {
+                    return this;
+                },
+                error() {
+                    return this;
+                },
+            })),
             leave: vi.fn(),
         };
         window.Echo = echo;
     });
 
     afterEach(() => {
+        list?.unmount();
+        list = null;
+        stopOnline();
         delete window.Echo;
         usePage.mockImplementation(setupPage);
     });
@@ -1655,20 +1678,19 @@ describe("GamesWorld together", () => {
             /(^|\.)world\.road$/.test(name)
         );
 
-    it("joins the roster and the road while the switch is on, and leaves them with the world", async () => {
+    it("joins the road while the switch is on, and leaves it with the world", async () => {
         asVisitor({ together: true });
         wrapper = await mountWorld();
 
         const joined = echo.join.mock.calls.map(([name]) => name);
         expect(joined).toHaveLength(2);
-        expect(joined[0]).toMatch(/(^|\.)world$/);
+        expect(joined[0]).toMatch(/(^|\.)online$/);
         expect(joined[1]).toMatch(/(^|\.)world\.road$/);
 
         wrapper.unmount();
         wrapper = null;
-        expect(echo.leave.mock.calls.map(([name]) => name).sort()).toEqual(
-            [...joined].sort()
-        );
+        // Still online, on whatever page is next.
+        expect(echo.leave.mock.calls).toEqual([[joined[1]]]);
     });
 
     it("opens the butt actions from the peach", async () => {
@@ -1778,7 +1800,7 @@ describe("GamesWorld together", () => {
 
     const channel = (pattern) =>
         Object.entries(channels).find(([name]) => pattern.test(name));
-    const rosterChannel = () => channel(/(^|\.)world$/)[1];
+    const rosterChannel = () => channel(/(^|\.)online$/)[1];
     const hallChannel = () => channel(/(^|\.)world\.house\.hall$/)?.[1];
 
     it("moves from the road's channel to a room's and back outside", async () => {
@@ -1847,8 +1869,7 @@ describe("GamesWorld together", () => {
         await frames(600);
         expect(wrapper.find(".room-3d .visitor").exists()).toBe(false);
 
-        await wrapper.get(".roster-toggle").trigger("click");
-        await wrapper.get(".roster-panel .roster-action").trigger("click");
+        await openList().get('[data-test="follow"]').trigger("click");
         await frames(600);
 
         // Turned to the back wall they're nearest, and there they are.
@@ -1872,12 +1893,10 @@ describe("GamesWorld together", () => {
             { scene: "house.hall", x: 300, z: 200, lane: 0 },
             { user_id: 8 }
         );
-        await wrapper.get(".roster-toggle").trigger("click");
-
-        const rows = wrapper.findAll(".roster-panel li");
+        const rows = openList().findAll("li");
         expect(rows).toHaveLength(1);
-        expect(rows[0].get(".roster-name").text()).toBe("Friend");
-        expect(rows[0].get(".roster-place").text()).toBe("The Hall");
+        expect(rows[0].text()).toContain("Friend");
+        expect(rows[0].get('[data-test="place"]').text()).toBe("The Hall");
     });
 
     it("follows someone tapped on the street, and stops when you steer", async () => {
@@ -1902,10 +1921,10 @@ describe("GamesWorld together", () => {
 
         await wrapper.get("button.other").trigger("click");
         await nextTick();
-        expect(wrapper.find(".roster-chip").exists()).toBe(true);
+        expect(wrapper.find(".follow-chip").exists()).toBe(true);
 
         await wrapper.get(".stage").trigger("keydown", { key: "ArrowLeft" });
-        expect(wrapper.find(".roster-chip").exists()).toBe(false);
+        expect(wrapper.find(".follow-chip").exists()).toBe(false);
     });
 
     it("follows someone through a door into the room they're in", async () => {
@@ -1920,9 +1939,7 @@ describe("GamesWorld together", () => {
             { scene: "house.hall", x: 300, z: 200, lane: 0 },
             { user_id: 8 }
         );
-        await wrapper.get(".roster-toggle").trigger("click");
-
-        await wrapper.get(".roster-panel .roster-action").trigger("click");
+        await openList().get('[data-test="follow"]').trigger("click");
 
         await vi.waitFor(
             () => {
@@ -1933,7 +1950,7 @@ describe("GamesWorld together", () => {
             { timeout: 8000 }
         );
         // Still following, in there.
-        expect(wrapper.find(".roster-chip").exists()).toBe(true);
+        expect(wrapper.find(".follow-chip").exists()).toBe(true);
     }, 10000);
 
     // A link of its own each time, so a visit saved by another test
@@ -1947,15 +1964,21 @@ describe("GamesWorld together", () => {
     it("follows whoever sent an invite's link once they're on the roster", async () => {
         asVisitor({ together: true });
         wrapper = await mountWorld(withHouse, { link: inviteFrom(8) });
-        expect(wrapper.find(".roster-chip").exists()).toBe(false);
+        expect(wrapper.find(".follow-chip").exists()).toBe(false);
 
         rosterChannel().handlers.here([
             { id: 7, name: "Me" },
             { id: 8, name: "Friend" },
         ]);
         await nextTick();
+        expect(wrapper.find(".follow-chip").exists()).toBe(false);
 
-        expect(wrapper.find(".roster-chip").exists()).toBe(true);
+        rosterChannel().handlers.whispers.place(
+            { scene: "road" },
+            { user_id: 8 }
+        );
+        await nextTick();
+        expect(wrapper.find(".follow-chip").exists()).toBe(true);
     });
 
     it("only opens the place when whoever sent the invite has left", async () => {
@@ -1963,11 +1986,14 @@ describe("GamesWorld together", () => {
         wrapper = await mountWorld(withHouse, { link: inviteFrom(8) });
         const roster = rosterChannel();
 
-        roster.handlers.here([{ id: 7, name: "Me" }]);
-        roster.handlers.joining({ id: 8, name: "Friend" });
+        // Online, but on some other page.
+        roster.handlers.here([
+            { id: 7, name: "Me" },
+            { id: 8, name: "Friend" },
+        ]);
         await nextTick();
 
-        expect(wrapper.find(".roster-chip").exists()).toBe(false);
+        expect(wrapper.find(".follow-chip").exists()).toBe(false);
     });
 
     it("doesn't follow an inviter once you've steered", async () => {
@@ -1979,9 +2005,13 @@ describe("GamesWorld together", () => {
             { id: 7, name: "Me" },
             { id: 8, name: "Friend" },
         ]);
+        rosterChannel().handlers.whispers.place(
+            { scene: "road" },
+            { user_id: 8 }
+        );
         await nextTick();
 
-        expect(wrapper.find(".roster-chip").exists()).toBe(false);
+        expect(wrapper.find(".follow-chip").exists()).toBe(false);
     });
 
     it("invites the one person you tap into the place you're in", async () => {
@@ -1996,11 +2026,11 @@ describe("GamesWorld together", () => {
             ],
         });
         wrapper = await mountWorld(withHouse);
-        await wrapper.get(".roster-toggle").trigger("click");
-        await wrapper.get(".roster-invite").trigger("click");
+        openList();
+        await list.get('[data-test="invite-anyone"]').trigger("click");
 
-        // Everyone but you, whether or not they're in the world.
-        const picks = wrapper.findAll(".roster-panel-invite button");
+        // Everyone but you, whether or not they're online.
+        const picks = list.findAll('[data-test="invite"] button');
         expect(picks.map((pick) => pick.text())).toEqual([
             "Friend",
             "Pal",
@@ -2015,41 +2045,44 @@ describe("GamesWorld together", () => {
             { scene: "road", tagged_user_ids: [8] },
             expect.objectContaining({ preserveState: true })
         );
-        expect(wrapper.find(".roster-panel-invite").exists()).toBe(false);
+        expect(list.emitted("close")).toHaveLength(1);
     });
 
-    it("closes the invite picker on Escape, staying in the room", async () => {
+    it("invites someone online who isn't in the world with one tap", async () => {
+        inertia.post.mockClear();
         asVisitor({
             together: true,
             messaging: true,
             users: [{ id: 8, name: "Friend" }],
         });
         wrapper = await mountWorld(withHouse);
-        await enterHouse(wrapper);
-        await wrapper.get(".roster-toggle").trigger("click");
-        await wrapper.get(".roster-invite").trigger("click");
-        expect(document.activeElement).toBe(
-            wrapper.get(".roster-panel-invite button").element
-        );
+        rosterChannel().handlers.here([
+            { id: 7, name: "Me" },
+            { id: 8, name: "Friend" },
+        ]);
 
-        await wrapper
-            .get(".roster-panel-invite button")
-            .trigger("keydown", { key: "Escape" });
+        await openList().get('[data-test="invite-one"]').trigger("click");
 
-        expect(wrapper.find(".roster-panel-invite").exists()).toBe(false);
-        expect(wrapper.get("#world-roster-list").isVisible()).toBe(false);
-        expect(wrapper.find(".room-3d").exists()).toBe(true);
-        expect(document.activeElement).toBe(
-            wrapper.get(".roster-toggle").element
-        );
+        expect(inertia.post.mock.calls[0][1]).toEqual({
+            scene: "road",
+            tagged_user_ids: [8],
+        });
+    });
 
-        await wrapper.get(".roster-toggle").trigger("click");
-        await wrapper.get(".roster-invite").trigger("click");
-        const buttons = wrapper.findAll(".roster-panel-invite button");
-        await buttons[buttons.length - 1].trigger("click");
+    it("takes its follows and invites off the list with it", async () => {
+        asVisitor({
+            together: true,
+            messaging: true,
+            users: [{ id: 8, name: "Friend" }],
+        });
+        wrapper = await mountWorld(withHouse);
+        openList();
+        expect(list.find('[data-test="invite-anyone"]').exists()).toBe(true);
 
-        expect(wrapper.find(".roster-panel-invite").exists()).toBe(false);
-        expect(wrapper.get("#world-roster-list").isVisible()).toBe(false);
+        wrapper.unmount();
+        wrapper = null;
+        await nextTick();
+        expect(list.find('[data-test="invite-anyone"]').exists()).toBe(false);
     });
 
     it("offers no invite while messaging is off", async () => {
@@ -2058,9 +2091,9 @@ describe("GamesWorld together", () => {
             users: [{ id: 8, name: "Friend" }],
         });
         wrapper = await mountWorld(withHouse);
-        await wrapper.get(".roster-toggle").trigger("click");
-
-        expect(wrapper.find(".roster-invite").exists()).toBe(false);
+        expect(openList().find('[data-test="invite-anyone"]').exists()).toBe(
+            false
+        );
     });
 
     it("joins nothing while the switch is off", async () => {

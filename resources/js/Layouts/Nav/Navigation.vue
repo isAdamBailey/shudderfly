@@ -177,8 +177,11 @@ const topNavItems = computed(() => {
                                     </button>
                                 </template>
 
-                                <template #content>
-                                    <OnlineList />
+                                <template #content="{ close }">
+                                    <OnlineList
+                                        :open="isOnlineOpen"
+                                        @close="close"
+                                    />
                                 </template>
                             </Dropdown>
                         </div>

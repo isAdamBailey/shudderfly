@@ -15,6 +15,7 @@ import {
     reactive,
     readonly,
     ref,
+    shallowRef,
     watch,
 } from "vue";
 
@@ -39,6 +40,17 @@ export const WAVE_WAITS_MS = 60000;
 const SHOWN_KEY = "waves.shown";
 
 const members = ref([]);
+/** Whether `online` has said who's here. */
+const ready = ref(false);
+/** Which Games World scene each person said they're in: user id → scene id.
+ * Someone not in the world has none. */
+const places = ref({});
+/** The Games World this page shows, or null: see useOnline()'s `world`. */
+const world = shallowRef(null);
+// The scene you're in, or null, and whether the others have yet to hear it.
+let myScene = null;
+let placeUntold = false;
+let online = null;
 /** Ids waved at within WAVE_EVERY_MS. */
 const waved = reactive({});
 /** Waves still to show: [{ id, from: { id, name, avatar }, at }]. */
@@ -68,8 +80,14 @@ function connect(userId) {
         cancelWait = null;
         connectedAs = userId;
         try {
-            echo.join(channelName("online"))
-                .here((here) => (members.value = here))
+            online = echo
+                .join(channelName("online"))
+                .here((here) => {
+                    members.value = here;
+                    ready.value = true;
+                    placeUntold = myScene !== null;
+                    tellPlace();
+                })
                 .joining((member) => {
                     members.value = [
                         ...members.value.filter(
@@ -77,16 +95,22 @@ function connect(userId) {
                         ),
                         member,
                     ];
+                    // Someone new: they don't know where you are yet.
+                    if (myScene !== null) placeUntold = true;
+                    tellPlace();
                 })
                 .leaving((member) => {
                     members.value = members.value.filter(
                         (m) => !sameId(m.id, member.id)
                     );
+                    hearPlace({ scene: null }, { user_id: member.id });
                 })
                 .error(() => {
                     members.value = [];
+                    ready.value = false;
                     refused = true;
-                });
+                })
+                .listenForWhisper("place", hearPlace);
             echo.private(channelName(`waves.${userId}`))
                 .listen(".Waved", receive)
                 .error(() => (refused = true));
@@ -108,7 +132,51 @@ function leaveChannels() {
         window.Echo?.leave(channelName(`waves.${connectedAs}`));
         connectedAs = null;
     }
+    online = null;
     members.value = [];
+    places.value = {};
+    ready.value = false;
+}
+
+/** Tells everyone online which scene of the Games World you're in, or that
+ * you've left it, once they haven't heard. Pusher bills a whisper nobody
+ * hears, so alone nothing goes: whoever comes is told then. */
+function tellPlace() {
+    if (
+        !placeUntold ||
+        !ready.value ||
+        document.visibilityState !== "visible" ||
+        members.value.length < 2
+    ) {
+        return;
+    }
+    try {
+        online.whisper("place", { scene: myScene });
+        placeUntold = false;
+    } catch (e) {
+        console.warn("Couldn't say where you are:", e);
+    }
+}
+
+function setPlace(scene) {
+    if (scene === myScene) return;
+    myScene = scene;
+    placeUntold = true;
+    tellPlace();
+}
+
+/** Someone says which scene they're in, or null for out of the world. Pusher
+ * says who sent it, so nobody can speak for someone else. */
+function hearPlace(data, meta) {
+    const id = meta?.user_id;
+    const scene = data?.scene;
+    if (scene === null) {
+        const rest = { ...places.value };
+        delete rest[id];
+        places.value = rest;
+    } else if (typeof scene === "string" && /^[\w.-]{1,100}$/.test(scene)) {
+        places.value = { ...places.value, [id]: scene };
+    }
 }
 
 /** Joins again if a channel refused us, or if Echo came after we'd stopped
@@ -130,6 +198,7 @@ function disconnect() {
 function lookedAt() {
     if (document.visibilityState !== "visible") return;
     retryHere();
+    tellPlace();
     showNext();
 }
 
@@ -214,16 +283,26 @@ function start() {
     });
 }
 
-function stop() {
+/** Out of everything, at once (also how a test starts afresh). */
+export function stop() {
+    clearTimeout(lingerTimer);
     lingerTimer = null;
     scope?.stop();
     scope = null;
+    myScene = null;
+    placeUntold = false;
     disconnect();
 }
 
 /**
  * - `enabled`: whether the setting is on.
- * - `others`: everyone else online, by name: [{ id, name, avatar }].
+ * - `others`: everyone else online, by name: [{ id, name, avatar, scene }],
+ *   `scene` the one they're in while in the Games World, else null; `ready`
+ *   once the channel has said who's there.
+ * - `setPlace(scene)`: tells them the scene you're in, or null.
+ * - `world`: while this page is the Games World, what the list can do there
+ *   (GamesWorld.vue sets it): `placeName(scene)`, `place` (yours), `leader`
+ *   (who you follow), `follow(id)`, `stop()`, `invitees`, `invite(ids)`.
  * - `wave`: the wave at you to show now, or null; `dismissWave(id)` ends it.
  * - `waveAt(id)`: wave at someone; `waved[id]` is true until you can again.
  */
@@ -246,6 +325,7 @@ export function useOnline() {
     const others = computed(() =>
         members.value
             .filter((m) => !sameId(m.id, page.props.auth?.user?.id))
+            .map((m) => ({ ...m, scene: places.value[m.id] ?? null }))
             .sort((a, b) => a.name.localeCompare(b.name))
     );
 
@@ -268,6 +348,9 @@ export function useOnline() {
     return {
         enabled,
         others,
+        ready: readonly(ready),
+        setPlace,
+        world,
         wave: readonly(wave),
         dismissWave,
         waveAt,

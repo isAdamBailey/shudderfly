@@ -4,7 +4,8 @@ import { whenEcho } from "@/utils/whenEcho";
 import throttle from "lodash/throttle";
 import { computed, ref } from "vue";
 
-const ROSTER = "world";
+// The scene channels: this, a dot and the scene id.
+const WORLD = "world";
 
 // The Pusher budget (issue #174): what a client may whisper, and how often.
 // A move goes at most this often, and only once it is this far from the last
@@ -114,16 +115,18 @@ function changedEnough(last, next) {
     );
 }
 
+/** Who's online while there's no list of it. */
+const NOBODY = { others: ref([]), ready: ref(false), setPlace() {} };
+
 /**
  * Being in the Games World with other people (issue #174). This is the only
  * place that joins the world's channels and the only one that whispers on
  * them.
  *
- * - `world`, the roster: everyone in the world, as `{ id, name, avatar }`
- *   members, and which scene each is in, from the `client-place`
- *   ({ scene }) each sends on joining it, on changing scene and when
- *   someone new joins it, as `roster` (everyone but you); `ready` once it
- *   has said who's there.
+ * - Who else is in the world, and in which scene, is `roster`: those on the
+ *   list of who's online (`online`, useOnline's) who have said a scene.
+ *   There's no channel of its own for it. enterScene() says yours there, and
+ *   leave() that you've gone.
  * - `world.<scene id>`, the scene you are standing in (enterScene): where
  *   the people in it are, from their `client-place` on arrival and their
  *   `client-move`s, as `others`; its radio, `client-radio`, sent
@@ -167,28 +170,21 @@ export function useWorldPresence({
     enabled,
     me = null,
     scenes = [],
+    online = NOBODY,
     radioNow = () => null,
     hearRadio = () => {},
     hearNote = () => {},
     hearGesture = () => {},
 }) {
     const knownScenes = new Set(scenes);
-    const members = ref([]);
-    // Which scene each person on the roster last said they were in: user
-    // id → scene id.
-    const places = ref({});
     // Who is in the scene with you (yourself included), and where the ones
     // who have said are: user id → readPosition()'s.
     const sceneMembers = ref([]);
     const positions = ref({});
 
     let cancelWait = null;
-    // The roster's channel, once joined.
-    let roster = null;
-    // Whether the roster has said who is in the world (its `here`).
-    const rosterReady = ref(false);
-    // Whether the roster has yet to hear which scene you're in now.
-    let placeUntold = false;
+    // Whether Echo is there and the world joined.
+    let joined = false;
 
     let sceneId = null;
     let sceneName = null;
@@ -227,16 +223,11 @@ export function useWorldPresence({
     const without = (list, member) =>
         list.filter((m) => !sameId(m.id, member.id));
 
-    /** Everyone else in the world, and the scene each is in (null until
-     * they say). */
-    const rosterList = computed(() =>
-        members.value
-            .filter((member) => !sameId(member.id, me))
-            .map((member) => ({
-                id: member.id,
-                name: member.name,
-                scene: places.value[member.id] ?? null,
-            }))
+    /** Everyone else in the world, and the scene each is in. */
+    const roster = computed(() =>
+        enabled
+            ? online.others.value.filter((p) => knownScenes.has(p.scene))
+            : []
     );
 
     /** The other people standing in your scene, where they are: no more
@@ -255,118 +246,39 @@ export function useWorldPresence({
     );
 
     function join() {
-        if (!enabled || roster || cancelWait) return;
-        // A tab that was hidden when the roster needed telling tells it
-        // once it's back.
-        document.addEventListener("visibilitychange", tellRoster);
-        cancelWait = whenEcho(joinRoster);
-    }
-
-    function joinRoster(echo) {
-        cancelWait = null;
-        try {
-            roster = echo
-                .join(channelName(ROSTER))
-                .here((here) => {
-                    members.value = here;
-                    rosterReady.value = true;
-                    tellRoster();
-                })
-                .joining((member) => {
-                    members.value = [...without(members.value, member), member];
-                    // Someone new: they don't know where you are yet.
-                    placeUntold = true;
-                    tellRoster();
-                })
-                .leaving((member) => {
-                    members.value = without(members.value, member);
-                    forgetPlace(member.id);
-                })
-                // Refused (switched off since the page loaded): nobody
-                // to see, and nothing else changes.
-                .error((error) => {
-                    console.warn("Not let into the Games World roster:", error);
-                    members.value = [];
-                    places.value = {};
-                    rosterReady.value = false;
-                })
-                .listenForWhisper("place", hearPlace);
-        } catch (e) {
-            console.error("Error joining the Games World roster:", e);
-            roster = null;
-            return;
-        }
-        if (sceneId) joinScene();
+        if (!enabled || joined || cancelWait) return;
+        cancelWait = whenEcho(() => {
+            cancelWait = null;
+            joined = true;
+            if (sceneId) joinScene();
+        });
     }
 
     function leave() {
         cancelWait?.();
         cancelWait = null;
-        document.removeEventListener("visibilitychange", tellRoster);
+        joined = false;
         leaveScene();
         current = null;
-        members.value = [];
-        places.value = {};
-        rosterReady.value = false;
-        if (!roster) return;
-        roster = null;
-        window.Echo?.leave(channelName(ROSTER));
-    }
-
-    /** Tells the roster which scene you're in, once it hasn't heard.
-     * Nobody else there, nothing goes: whoever joins is told then. */
-    function tellRoster() {
-        if (
-            !placeUntold ||
-            !sceneId ||
-            !rosterReady.value ||
-            document.hidden ||
-            members.value.length < 2
-        ) {
-            return;
-        }
-        try {
-            roster.whisper("place", { scene: sceneId });
-            placeUntold = false;
-        } catch (e) {
-            console.warn("Couldn't whisper in the Games World:", e);
-        }
-    }
-
-    /** Someone on the roster says which scene they're in. */
-    function hearPlace(data, meta) {
-        const id = meta?.user_id;
-        const member = members.value.find((m) => sameId(m.id, id));
-        if (!member || sameId(id, me)) return;
-        const scene = data?.scene;
-        if (!knownScenes.has(scene)) return;
-        places.value = { ...places.value, [member.id]: scene };
-    }
-
-    function forgetPlace(id) {
-        if (!(id in places.value)) return;
-        const rest = { ...places.value };
-        delete rest[id];
-        places.value = rest;
+        if (enabled) online.setPlace(null);
     }
 
     // --- The scene you're in -------------------------------------------------
 
     /** Standing in scene `id` now: its channel, instead of the last one's.
-     * Waits for the roster when Echo hasn't arrived yet. */
+     * Waits for join(), and Echo. */
     function enterScene(id) {
         if (!enabled || id === sceneId) return;
         leaveScene();
         sceneId = id;
         // Where you stand here comes with the scene's first move().
         current = null;
-        placeUntold = true;
-        tellRoster();
-        if (roster) joinScene();
+        online.setPlace(id);
+        if (joined) joinScene();
     }
 
     function joinScene() {
-        sceneName = channelName(`${ROSTER}.${sceneId}`);
+        sceneName = channelName(`${WORLD}.${sceneId}`);
         try {
             sceneChannel = window.Echo.join(sceneName)
                 .here((here) => {
@@ -705,9 +617,8 @@ export function useWorldPresence({
 
     return {
         enabled,
-        members,
-        roster: rosterList,
-        ready: rosterReady,
+        roster,
+        ready: online.ready,
         others,
         join,
         leave,
