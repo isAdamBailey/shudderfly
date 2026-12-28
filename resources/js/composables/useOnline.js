@@ -4,6 +4,7 @@ import { useFlashMessage } from "@/composables/useFlashMessage";
 import { useSiteSetting } from "@/composables/useSiteSetting";
 import { useTranslations } from "@/composables/useTranslations";
 import { channelName } from "@/utils/broadcastChannel";
+import { microphoneInUse } from "@/utils/microphone";
 import { sameId } from "@/utils/object";
 import { whenEcho } from "@/utils/whenEcho";
 import { usePage } from "@inertiajs/vue3";
@@ -42,6 +43,8 @@ const members = ref([]);
 const waved = reactive({});
 /** Waves still to show: [{ id, from: { id, name, avatar }, at }]. */
 let waiting = [];
+/** Ids of waves other tabs have shown, the latest last. */
+let shownIds = [];
 /** The wave on screen, or null. */
 const wave = ref(null);
 let hideTimer = null;
@@ -52,9 +55,15 @@ let lingerTimer = null;
 let cancelWait = null;
 // Whose channels are open, or null.
 let connectedAs = null;
+// A channel refused us: the setting went off, or the server had a moment.
+// Pages changing no longer rejoin by themselves, so retry() does.
+let refused = false;
 let t = (key) => key;
+// retry() for whoever is signed in, while the setting is on.
+let retryHere = null;
 
 function connect(userId) {
+    refused = false;
     cancelWait = whenEcho((echo) => {
         cancelWait = null;
         connectedAs = userId;
@@ -74,24 +83,25 @@ function connect(userId) {
                         (m) => !sameId(m.id, member.id)
                     );
                 })
-                // Refused (switched off since the page loaded): nobody.
-                .error(() => (members.value = []));
-            echo.private(channelName(`waves.${userId}`)).listen(
-                ".Waved",
-                receive
-            );
+                .error(() => {
+                    members.value = [];
+                    refused = true;
+                });
+            echo.private(channelName(`waves.${userId}`))
+                .listen(".Waved", receive)
+                .error(() => (refused = true));
         } catch (e) {
             console.error("Error joining who's online:", e);
         }
     });
-    document.addEventListener("visibilitychange", showNext);
+    document.addEventListener("visibilitychange", lookedAt);
     window.addEventListener("storage", shownElsewhere);
 }
 
-function disconnect() {
+function leaveChannels() {
     cancelWait?.();
     cancelWait = null;
-    document.removeEventListener("visibilitychange", showNext);
+    document.removeEventListener("visibilitychange", lookedAt);
     window.removeEventListener("storage", shownElsewhere);
     if (connectedAs !== null) {
         window.Echo?.leave(channelName("online"));
@@ -99,9 +109,28 @@ function disconnect() {
         connectedAs = null;
     }
     members.value = [];
+}
+
+/** Joins again if a channel refused us, or if Echo came after we'd stopped
+ * waiting for it. Tried on each new page and on coming back to the tab. */
+function retry(userId) {
+    if (!refused && (connectedAs !== null || !window.Echo)) return;
+    leaveChannels();
+    connect(userId);
+}
+
+function disconnect() {
+    leaveChannels();
+    refused = false;
     waiting = [];
     clearTimeout(hideTimer);
     wave.value = null;
+}
+
+function lookedAt() {
+    if (document.visibilityState !== "visible") return;
+    retryHere();
+    showNext();
 }
 
 function receive({ id, from } = {}) {
@@ -115,7 +144,9 @@ function receive({ id, from } = {}) {
 /** Shows the next wave, once the last has gone and someone is looking. */
 function showNext() {
     if (wave.value || document.visibilityState !== "visible") return;
-    waiting = waiting.filter((w) => Date.now() - w.at < WAVE_WAITS_MS);
+    waiting = waiting.filter(
+        (w) => Date.now() - w.at < WAVE_WAITS_MS && !wasShownElsewhere(w.id)
+    );
     const next = waiting.shift();
     if (!next) return;
 
@@ -125,20 +156,37 @@ function showNext() {
     } catch {
         // No storage: another tab may show it too.
     }
-    // Queued behind anything being read, so a story isn't cut off.
-    speakPhrase(t("waves.waving", { name: next.from.name }));
-    hideTimer = setTimeout(dismissWave, WAVE_SHOWN_MS);
+    // Queued behind anything being read, so a story isn't cut off. Not said
+    // at all into a recording.
+    if (!microphoneInUse()) {
+        speakPhrase(t("waves.waving", { name: next.from.name }));
+    }
+    hideTimer = setTimeout(() => dismissWave(next.id), WAVE_SHOWN_MS);
 }
 
-function dismissWave() {
+/** Ends the wave `id`, unless another has already taken its place. */
+function dismissWave(id) {
+    if (wave.value?.id !== id) return;
     clearTimeout(hideTimer);
     wave.value = null;
     showNext();
 }
 
+// Each tab has its own socket, so another may show a wave before it gets here:
+// the last few shown are remembered. Storage is read too, since its event can
+// be later still.
 function shownElsewhere({ key, newValue }) {
-    if (key === SHOWN_KEY) {
-        waiting = waiting.filter((w) => w.id !== newValue);
+    if (key === SHOWN_KEY && newValue) {
+        shownIds = [...shownIds.slice(-19), newValue];
+    }
+}
+
+function wasShownElsewhere(id) {
+    if (shownIds.includes(id)) return true;
+    try {
+        return localStorage.getItem(SHOWN_KEY) === id;
+    } catch {
+        return false;
     }
 }
 
@@ -148,9 +196,15 @@ function start() {
     ({ t } = useTranslations());
     // Detached: it belongs to the page load, not to whichever layout was first.
     scope = effectScope(true);
+    const userIdNow = () =>
+        (enabled.value && page.props.auth?.user?.id) || null;
+    retryHere = () => {
+        const userId = userIdNow();
+        if (userId) retry(userId);
+    };
     scope.run(() => {
         watch(
-            () => (enabled.value && page.props.auth?.user?.id) || null,
+            userIdNow,
             (userId) => {
                 disconnect();
                 if (userId) connect(userId);
@@ -170,7 +224,7 @@ function stop() {
 /**
  * - `enabled`: whether the setting is on.
  * - `others`: everyone else online, by name: [{ id, name, avatar }].
- * - `wave`: the wave at you to show now, or null; `dismissWave()` ends it.
+ * - `wave`: the wave at you to show now, or null; `dismissWave(id)` ends it.
  * - `waveAt(id)`: wave at someone; `waved[id]` is true until you can again.
  */
 export function useOnline() {
@@ -181,7 +235,8 @@ export function useOnline() {
     clearTimeout(lingerTimer);
     lingerTimer = null;
     consumers++;
-    if (!scope) start();
+    if (scope) retryHere();
+    else start();
 
     onScopeDispose(() => {
         consumers--;

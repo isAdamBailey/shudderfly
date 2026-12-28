@@ -9,6 +9,7 @@ import {
     useOnline,
 } from "@/composables/useOnline";
 import { setDocumentVisibility } from "@/vitest.setup";
+import { trackMicrophone } from "@/utils/microphone";
 import { mount } from "@vue/test-utils";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { nextTick, reactive } from "vue";
@@ -62,7 +63,13 @@ beforeEach(() => {
     }
     window.Echo = {
         join: vi.fn(() => channel),
-        private: vi.fn(() => ({ listen: (_, fn) => (hearWave = fn) })),
+        private: vi.fn(() => ({
+            listen(_, fn) {
+                hearWave = fn;
+                return this;
+            },
+            error: (fn) => (presence.wavesError = fn),
+        })),
         leave: vi.fn(),
     };
     window.axios = { post: vi.fn(() => Promise.resolve()) };
@@ -125,6 +132,42 @@ describe("who's online", () => {
         mockPage.props.auth = { user: null };
         await nextTick();
         expect(window.Echo.leave).toHaveBeenCalledWith("waves.1");
+    });
+});
+
+describe("a channel that refused us", () => {
+    it.each(["error", "wavesError"])(
+        "is tried again on the next page (%s)",
+        (error) => {
+            use();
+            presence[error]();
+            expect(window.Echo.join).toHaveBeenCalledTimes(1);
+            use();
+            expect(window.Echo.join).toHaveBeenCalledTimes(2);
+            use();
+            expect(window.Echo.join).toHaveBeenCalledTimes(2);
+        }
+    );
+
+    it("is tried again on coming back to the tab, keeping a wave on screen", () => {
+        const { state } = use();
+        waveFrom(MOM);
+        presence.error();
+        setDocumentVisibility("hidden");
+        expect(window.Echo.join).toHaveBeenCalledTimes(1);
+        setDocumentVisibility("visible");
+        expect(window.Echo.join).toHaveBeenCalledTimes(2);
+        expect(state.wave.value.from.name).toBe("Mom");
+    });
+
+    it("is joined late when Echo came after we stopped waiting", () => {
+        const echo = window.Echo;
+        delete window.Echo;
+        use();
+        vi.advanceTimersByTime(60000);
+        window.Echo = echo;
+        use();
+        expect(echo.join).toHaveBeenCalledTimes(1);
     });
 });
 
@@ -202,6 +245,44 @@ describe("being waved at", () => {
         setDocumentVisibility("visible");
         expect(state.wave.value.from.name).toBe("Dad");
         vi.advanceTimersByTime(WAVE_SHOWN_MS);
+        expect(state.wave.value).toBeNull();
+    });
+
+    it("doesn't answer or close the next one on a second tap", async () => {
+        const { wrapper } = use(WaveOverlay);
+        const { state: online } = use();
+        waveFrom(MOM);
+        waveFrom(DAD);
+        await nextTick();
+        const waveBack = wrapper.findAll("button").at(-1);
+        await waveBack.trigger("click");
+        waveBack.element.click();
+        expect(window.axios.post).toHaveBeenCalledTimes(1);
+        expect(online.wave.value.from.name).toBe("Dad");
+    });
+
+    it("isn't spoken into a recording", () => {
+        const track = { readyState: "live" };
+        trackMicrophone({ getTracks: () => [track] });
+        const { state } = use();
+        waveFrom(MOM);
+        expect(state.wave.value.from.name).toBe("Mom");
+        expect(speakPhrase).not.toHaveBeenCalled();
+        track.readyState = "ended";
+        waveFrom(DAD);
+        vi.advanceTimersByTime(WAVE_SHOWN_MS);
+        expect(speakPhrase).toHaveBeenCalledTimes(1);
+    });
+
+    it("drops one another tab showed before it got here", () => {
+        const { state } = use();
+        window.dispatchEvent(
+            new StorageEvent("storage", {
+                key: "waves.shown",
+                newValue: `wave-${waveCount + 1}`,
+            })
+        );
+        waveFrom(MOM);
         expect(state.wave.value).toBeNull();
     });
 

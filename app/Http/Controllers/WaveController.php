@@ -8,6 +8,7 @@ use App\Support\GamesWorld;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Illuminate\Support\Facades\Cache;
+use Throwable;
 
 class WaveController extends Controller
 {
@@ -25,9 +26,16 @@ class WaveController extends Controller
 
         $from = $request->user();
         abort_if($from->is($user), 422);
-        abort_unless(Cache::add("wave:{$from->id}:{$user->id}", true, self::EVERY_SECONDS), 429);
+        $wait = "wave:{$from->id}:{$user->id}";
+        abort_unless(Cache::add($wait, true, self::EVERY_SECONDS), 429);
 
-        Waved::dispatch($from, $user);
+        try {
+            Waved::dispatch($from, $user);
+        } catch (Throwable $e) {
+            // It never went, so there's nothing to wait for before trying again.
+            Cache::forget($wait);
+            throw $e;
+        }
 
         return response()->noContent();
     }

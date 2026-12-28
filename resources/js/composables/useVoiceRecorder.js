@@ -1,6 +1,7 @@
 import { useMusicPlayer } from "@/composables/useMusicPlayer";
 import { useSpeechSynthesis } from "@/composables/useSpeechSynthesis";
 import { stopVoiceClip } from "@/composables/useVoiceClipPlayback";
+import { trackMicrophone } from "@/utils/microphone";
 import { onUnmounted, ref } from "vue";
 
 // Preferred first. Chrome and Firefox take WebM/Opus; Safari only records
@@ -109,6 +110,7 @@ export function useVoiceRecorder({ maxSeconds = 60 } = {}) {
         } finally {
             starting = false;
         }
+        trackMicrophone(stream);
         if (unmounted || cancelled) {
             releaseMic();
             return;

@@ -12,6 +12,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Broadcast;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Testing\TestResponse;
+use RuntimeException;
 use Tests\TestCase;
 
 /** The list of who's online, and waving at someone on it. */
@@ -126,6 +127,22 @@ class WavesTest extends TestCase
         $this->travel(WaveController::EVERY_SECONDS + 1)->seconds();
         $this->actingAs($this->me)->postJson(route('waves.store', $this->friend))->assertNoContent();
         Event::assertDispatchedTimes(Waved::class, 4);
+    }
+
+    public function test_a_wave_that_did_not_go_can_be_tried_again_at_once(): void
+    {
+        $pusherIsDown = true;
+        $sent = 0;
+        Event::listen(Waved::class, function () use (&$pusherIsDown, &$sent) {
+            throw_if($pusherIsDown, new RuntimeException('Pusher is down'));
+            $sent++;
+        });
+        $this->actingAs($this->me);
+
+        $this->postJson(route('waves.store', $this->friend))->assertServerError();
+        $pusherIsDown = false;
+        $this->postJson(route('waves.store', $this->friend))->assertNoContent();
+        $this->assertSame(1, $sent);
     }
 
     public function test_nobody_waves_at_themselves(): void
