@@ -3,6 +3,7 @@ import OnlineList from "@/Layouts/Nav/OnlineList.vue";
 import { speakPhrase } from "@/composables/speechPlayback";
 import {
     LINGER_MS,
+    PLACES_KEPT_MS,
     WAVE_EVERY_MS,
     WAVE_SHOWN_MS,
     WAVE_WAITS_MS,
@@ -185,7 +186,13 @@ describe("a channel that refused us", () => {
 });
 
 describe("where people are in the Games World", () => {
-    const told = () => presence.whisper.mock.calls;
+    const tellings = () =>
+        presence.whisper.mock.calls
+            .filter(([event]) => event === "place")
+            .map(([, data]) => data.scene);
+    const sceneOf = (state, id = 2) =>
+        state.others.value.find((p) => p.id === id).scene;
+    const from = (id) => ({ user_id: id });
 
     it("tells everyone the scene you're in, each new one, and that you left", () => {
         const { state } = use();
@@ -194,52 +201,105 @@ describe("where people are in the Games World", () => {
         state.setPlace("road");
         state.setPlace("house.hall");
         state.setPlace(null);
-        expect(told()).toEqual([
-            ["place", { scene: "road" }],
-            ["place", { scene: "house.hall" }],
-            ["place", { scene: null }],
-        ]);
+        expect(tellings()).toEqual(["road", "house.hall", null]);
     });
 
-    it("says nothing alone or outside the world, and tells whoever comes", () => {
+    it("says nothing alone or outside the world, and answers whoever asks", () => {
         const { state } = use();
         presence.here([ME]);
+        expect(presence.whisper).not.toHaveBeenCalled();
         presence.joining(DAD);
+        presence.where();
         presence.leaving(DAD);
         state.setPlace("road");
-        expect(told()).toEqual([]);
+        expect(tellings()).toEqual([]);
         presence.joining(MOM);
-        expect(told()).toEqual([["place", { scene: "road" }]]);
+        presence.where();
+        expect(tellings()).toEqual(["road"]);
     });
 
-    it("tells them once a hidden tab is back", () => {
+    it("answers from a hidden tab too", () => {
         const { state } = use();
         presence.here([ME, MOM]);
         setDocumentVisibility("hidden");
         state.setPlace("road");
-        expect(told()).toEqual([]);
-        setDocumentVisibility("visible");
-        expect(told()).toEqual([["place", { scene: "road" }]]);
+        presence.where();
+        expect(tellings()).toEqual(["road", "road"]);
+    });
+
+    it("asks where everyone is on joining", () => {
+        use();
+        presence.here([ME, MOM]);
+        expect(presence.whisper.mock.calls).toEqual([["where", {}]]);
+    });
+
+    it("says again on joining again that you left the world, once", () => {
+        const { state } = use();
+        presence.here([ME, MOM]);
+        state.setPlace("road");
+        state.setPlace(null);
+        presence.here([ME, MOM]);
+        presence.here([ME, MOM]);
+        expect(tellings()).toEqual(["road", null, null]);
+    });
+
+    it("says a closing tab has left the world, and is back if it is", () => {
+        const { state } = use();
+        presence.here([ME, MOM]);
+        window.dispatchEvent(new Event("pagehide"));
+        expect(tellings()).toEqual([]);
+        state.setPlace("road");
+        window.dispatchEvent(new Event("pagehide"));
+        window.dispatchEvent(
+            Object.assign(new Event("pageshow"), { persisted: true })
+        );
+        expect(tellings()).toEqual(["road", null, "road"]);
     });
 
     it("keeps each person's scene until they leave it, or go", () => {
         const { state } = use();
-        const scene = () => state.others.value[0].scene;
         presence.here([ME, MOM]);
-        expect(scene()).toBeNull();
-        presence.place({ scene: "road" }, { user_id: "2" });
-        expect(scene()).toBe("road");
-        presence.place({ scene: ["house.hall"] }, { user_id: 2 });
-        presence.place(null, { user_id: 2 });
-        presence.place({ scene: "<b>" }, { user_id: 2 });
-        expect(scene()).toBe("road");
-        presence.place({ scene: null }, { user_id: 2 });
-        expect(scene()).toBeNull();
+        expect(sceneOf(state)).toBeNull();
+        presence.place({ scene: "road" }, from("2"));
+        presence.place({ scene: ["house.hall"] }, from(2));
+        presence.place(null, from(2));
+        presence.place({}, from(2));
+        presence.place({ scene: "<b>" }, from(2));
+        presence.place({ scene: "house.hall", tab: {} }, from(2));
+        expect(sceneOf(state)).toBe("road");
+        presence.place({ scene: null }, from(2));
+        expect(sceneOf(state)).toBeNull();
 
-        presence.place({ scene: "road" }, { user_id: 2 });
+        presence.place({ scene: "road" }, from(2));
         presence.leaving(MOM);
         presence.joining(MOM);
-        expect(scene()).toBeNull();
+        expect(sceneOf(state)).toBeNull();
+    });
+
+    it("keeps someone in the world while any tab of theirs is", () => {
+        const { state } = use();
+        presence.here([ME, MOM]);
+        presence.place({ scene: "road", tab: "a" }, from(2));
+        presence.place({ scene: "house.hall", tab: "b" }, from(2));
+        expect(sceneOf(state)).toBe("house.hall");
+        presence.place({ scene: null, tab: "b" }, from(2));
+        expect(sceneOf(state)).toBe("road");
+        presence.place({ scene: null, tab: "a" }, from(2));
+        expect(sceneOf(state)).toBeNull();
+    });
+
+    it("forgets, a moment after joining again, whoever left meanwhile", () => {
+        const { state } = use();
+        presence.here([ME, MOM, DAD]);
+        presence.place({ scene: "road" }, from(2));
+        presence.place({ scene: "road" }, from(3));
+
+        presence.here([ME, MOM, DAD]);
+        expect(sceneOf(state)).toBe("road");
+        presence.place({ scene: "road" }, from(3));
+        vi.advanceTimersByTime(PLACES_KEPT_MS);
+        expect(sceneOf(state)).toBeNull();
+        expect(sceneOf(state, 3)).toBe("road");
     });
 
     it("joins someone where they are, from any page", async () => {

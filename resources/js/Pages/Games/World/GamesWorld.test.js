@@ -1304,24 +1304,24 @@ describe("GamesWorld clocks", () => {
     });
 });
 
-describe("GamesWorld hosted game", () => {
-    const cockroach = {
-        id: "cockroach",
-        type: "game",
-        x: 4200,
-        side: "far",
-        game: "cockroach",
-        emoji: "🏚️",
-        label: "Cockroach Fart",
-        card: {
-            slug: "cockroach",
-            name: "Cockroach Fart",
-            emoji: "🪳",
-            description: "Hiss it to the toilet",
-            landmark: "🏚️",
-        },
-    };
+const cockroach = {
+    id: "cockroach",
+    type: "game",
+    x: 4200,
+    side: "far",
+    game: "cockroach",
+    emoji: "🏚️",
+    label: "Cockroach Fart",
+    card: {
+        slug: "cockroach",
+        name: "Cockroach Fart",
+        emoji: "🪳",
+        description: "Hiss it to the toilet",
+        landmark: "🏚️",
+    },
+};
 
+describe("GamesWorld hosted game", () => {
     const withCockroach = {
         road: {
             ...scenes.road,
@@ -1887,6 +1887,7 @@ describe("GamesWorld together", () => {
 
         expect(roster.whisper).toHaveBeenCalledWith("place", {
             scene: "road",
+            tab: expect.any(String),
         });
 
         roster.handlers.whispers.place(
@@ -2067,6 +2068,35 @@ describe("GamesWorld together", () => {
             scene: "road",
             tagged_user_ids: [8],
         });
+    });
+
+    it("leaves the keys with an open game when following from the list", async () => {
+        asVisitor({ together: true });
+        wrapper = await mountWorld({
+            road: {
+                ...scenes.road,
+                interactables: [...scenes.road.interactables, cockroach],
+            },
+        });
+        rosterChannel().handlers.here([
+            { id: 7, name: "Me" },
+            { id: 8, name: "Friend" },
+        ]);
+        rosterChannel().handlers.whispers.place(
+            { scene: "road" },
+            { user_id: 8 }
+        );
+        await wrapper
+            .get('button.landmark[data-slug="cockroach"]')
+            .trigger("click");
+        await nextTick();
+        await wrapper.get(".world-card-action").trigger("click");
+        await flushPromises();
+
+        await openList().get('[data-test="follow"]').trigger("click");
+
+        const host = wrapper.get(".game-host");
+        expect(host.element.contains(document.activeElement)).toBe(true);
     });
 
     it("takes its follows and invites off the list with it", async () => {

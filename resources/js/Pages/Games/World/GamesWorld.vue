@@ -425,7 +425,7 @@ function closeCard() {
  * keys that steer (and stop it) still reach the world. */
 function followFromList(id) {
     follow.start(id);
-    focusStage();
+    focusWorld();
 }
 
 // Who you can invite into the place you're in (OnlineList): everyone the
@@ -456,7 +456,14 @@ function invite(ids) {
             },
         }
     );
-    focusStage();
+    focusWorld();
+}
+
+/** Focus back from the header's list: to the stage, or to the card open over
+ * it, which needs it for its own keys (Escape). */
+function focusWorld() {
+    if (!card.value) return focusStage();
+    document.querySelector("[aria-modal='true'] button")?.focus();
 }
 
 // What the header's list of who's online can do while you're in here.
