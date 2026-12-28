@@ -4,8 +4,9 @@ namespace Tests\Feature\Console;
 
 use App\Mail\WeeklyStatsMail;
 use App\Models\Book;
+use App\Models\Message;
+use App\Models\MessageComment;
 use App\Models\SiteSetting;
-use App\Models\SiteStatistic;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Request;
@@ -106,44 +107,47 @@ class SendWeeklyStatsMailTest extends TestCase
         });
     }
 
-    public function test_weekly_stats_mail_includes_freshly_aggregated_site_stats(): void
+    public function test_weekly_stats_mail_tells_the_recipient_only_their_own_contributions(): void
     {
         Mail::fake();
 
-        $user = User::factory()->create();
-        $user->givePermissionTo('edit pages');
+        $alice = User::factory()->create(['name' => 'Alice']);
+        $alice->givePermissionTo('edit pages');
+        $bob = User::factory()->create(['name' => 'Bob']);
 
-        Book::factory()->count(3)->create();
-
-        // A week-old snapshot so the email can report the change since then.
-        SiteStatistic::create([
-            'date' => today()->subDays(7)->toDateString(),
-            'payload' => ['numberOfBooks' => 1],
-        ]);
+        Book::factory()->count(2)->create(['author' => 'Alice']);
+        Book::factory()->create(['author' => 'Alice', 'created_at' => now()->subDays(8)]);
+        Book::factory()->create(['author' => 'Bob']);
+        $bobsMessage = Message::create(['user_id' => $bob->id, 'message' => 'Hi']);
+        MessageComment::create(['message_id' => $bobsMessage->id, 'user_id' => $alice->id, 'comment' => 'Hello']);
 
         $this->artisan('send:weekly-stats-mail');
 
-        // The command aggregates before sending, so today's snapshot exists.
-        $this->assertDatabaseHas('site_statistics', ['date' => today()->toDateString()]);
-
         Mail::assertSent(WeeklyStatsMail::class, function (WeeklyStatsMail $mail) {
-            $this->assertSame(3, collect($mail->siteStats['totals'])
-                ->firstWhere('label', 'Books')['value']);
-            $this->assertSame(2, collect($mail->siteStats['totals'])
-                ->firstWhere('label', 'Books')['change']);
+            $this->assertSame([
+                'books_last_week' => 2,
+                'messages_last_week' => 0,
+                'comments_made' => 1,
+                'reactions_last_week' => 0,
+            ], $mail->contributions);
 
-            return str_contains($mail->render(), 'Site stats');
+            $mail->assertSeeInHtml(__('messages.weekly_email.books_last_week'));
+            $mail->assertDontSeeInHtml(__('messages.weekly_email.messages_last_week'));
+            $mail->assertSeeInHtml('href="'.route('dashboard').'"', false);
+            $mail->assertDontSeeInHtml('Site stats');
+
+            return true;
         });
     }
 
-    public function test_weekly_stats_mail_renders_without_site_stats(): void
+    public function test_weekly_stats_mail_says_so_when_the_recipient_added_nothing(): void
     {
         $user = User::factory()->create(['name' => 'Alice']);
 
-        $rendered = (new WeeklyStatsMail($user, 'Alice had a good week.', [], []))->render();
+        $mail = new WeeklyStatsMail($user, 'Alice had a good week.', []);
 
-        $this->assertStringContainsString('Alice had a good week.', $rendered);
-        $this->assertStringNotContainsString('Site stats', $rendered);
+        $mail->assertSeeInHtml('Alice had a good week.');
+        $mail->assertSeeInHtml(__('messages.weekly_email.no_contributions'), false);
     }
 
     /**

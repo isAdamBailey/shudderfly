@@ -2,6 +2,7 @@
 
 namespace App\Models\Traits;
 
+use App\Models\MediaChange;
 use App\Models\Sound;
 use App\Support\GameShareMessage;
 use Illuminate\Contracts\Broadcasting\ShouldBroadcast;
@@ -30,6 +31,12 @@ trait HasVoiceClip
         static::deleting(function (self $model) {
             if ($path = $model->getRawOriginal('voice_clip_path')) {
                 Storage::disk('s3')->delete($path);
+            }
+        });
+
+        static::deleted(function (self $model) {
+            if ($model->getRawOriginal('voice_clip_path')) {
+                MediaChange::recordDeleted(MediaChange::VOICE_MESSAGE);
             }
         });
     }

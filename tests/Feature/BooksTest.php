@@ -16,8 +16,11 @@ use Illuminate\Foundation\Testing\WithFaker;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Testing\Fluent\AssertableJson;
 use Inertia\Testing\AssertableInertia as Assert;
+use Laravel\Scout\EngineManager;
+use Laravel\Scout\Engines\NullEngine;
 use Tests\TestCase;
 
 class BooksTest extends TestCase
@@ -1011,5 +1014,24 @@ class BooksTest extends TestCase
         ]);
 
         Event::assertDispatched(MessageCreated::class);
+    }
+
+    public function test_deleting_a_book_removes_all_its_pages_even_when_search_is_down(): void
+    {
+        Storage::fake('s3');
+        $user = User::factory()->create();
+        $user->givePermissionTo('edit pages');
+        $book = Book::factory()->create();
+        Page::factory()->for($book)->count(3)->create();
+
+        $engine = \Mockery::mock(NullEngine::class)->makePartial();
+        $engine->shouldReceive('delete')->andThrow(new \RuntimeException('search is down'));
+        app(EngineManager::class)->extend('down', fn () => $engine);
+        config(['scout.driver' => 'down']);
+
+        $this->actingAs($user)->delete(route('books.destroy', $book))->assertServerError();
+
+        $this->assertSame(0, Page::where('book_id', $book->id)->count());
+        $this->assertModelMissing($book);
     }
 }

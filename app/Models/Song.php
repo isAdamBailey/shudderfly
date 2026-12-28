@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Models\Traits\CountsMediaChanges;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -9,6 +10,7 @@ use Laravel\Scout\Searchable;
 
 class Song extends Model
 {
+    use CountsMediaChanges;
     use HasFactory;
     use Searchable;
 
@@ -33,6 +35,11 @@ class Song extends Model
         'published_at' => 'datetime',
         'is_manual' => 'boolean',
     ];
+
+    public function mediaKind(): string
+    {
+        return 'song';
+    }
 
     /**
      * Songs owned by the YouTube playlist sync (i.e. not manually added). Used to keep

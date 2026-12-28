@@ -28,8 +28,9 @@ function crunch(ctx, start, { dur, freq, q, gain }) {
     src.stop(start + dur + 0.02);
 }
 
-// A soft pitched body — the squish/gulp underneath the crunch.
-function squish(ctx, start, { f0, f1, dur, gain, type = "triangle" }) {
+// A soft pitched body — the squish/gulp underneath the crunch, and
+// water's bubbles (waterSounds.js).
+export function squish(ctx, start, { f0, f1, dur, gain, type = "triangle" }) {
     const osc = ctx.createOscillator();
     const g = ctx.createGain();
     osc.type = type;

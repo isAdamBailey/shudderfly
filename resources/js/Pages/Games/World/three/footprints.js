@@ -41,4 +41,7 @@ export const FOOTPRINTS = {
     // The plumber's toolbox on the bathroom floor: things thrown land on
     // its lid, under the handle.
     toolbox: { w: 1.5, d: 0.75, top: 0.75 },
+    // The bathroom's wall-hung urinal (Water in the Stomach), its bowl's
+    // rim the deepest of it: things thrown land on its flush valve.
+    urinal: { w: 0.42, d: 0.36, top: 1 },
 };

@@ -16,6 +16,7 @@ import { tableLampModel } from "./tableLamp.js";
 import { toiletModel } from "./toilet.js";
 import { toiletRollModel } from "./toiletRoll.js";
 import { toolboxModel } from "./toolbox.js";
+import { urinalModel } from "./urinal.js";
 import { washingMachineModel } from "./washingMachine.js";
 
 // Props modelled in 3D, by the name an interactable's `model` gives
@@ -44,4 +45,5 @@ export const MODELS = {
     pegboard: pegboardModel,
     "garage-button": garageButtonModel,
     toolbox: toolboxModel,
+    urinal: urinalModel,
 };

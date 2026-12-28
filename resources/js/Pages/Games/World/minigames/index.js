@@ -34,6 +34,8 @@ const MINIGAMES = {
     "toot-catch": () => import("./TootCatch/TootCatch.vue"),
     "toot-slots": () => import("./TootSlots/TootSlots.vue"),
     "butts-not-working": () => import("./ButtsNotWorking/ButtsNotWorking.vue"),
+    "water-in-the-stomach": () =>
+        import("./WaterInTheStomach/WaterInTheStomach.vue"),
 };
 
 export const MINIGAME_NAMES = Object.keys(MINIGAMES);

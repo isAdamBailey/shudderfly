@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Models\AiVoiceClip;
 use App\Models\Book;
 use App\Models\Category;
 use App\Models\Message;
@@ -33,7 +34,6 @@ class SiteStatisticsAggregator
     {
         return array_merge(
             $this->counts(),
-            $this->addedToday(),
             $this->topLists(),
             $this->engagement(),
         );
@@ -49,6 +49,9 @@ class SiteStatisticsAggregator
             'numberOfPages' => Page::count(),
             'numberOfSongs' => Song::count(),
             'numberOfSounds' => Sound::count(),
+            'numberOfAiVoiceClips' => AiVoiceClip::count(),
+            'numberOfVoiceMessages' => Message::whereNotNull('voice_clip_path')->count()
+                + MessageComment::whereNotNull('voice_clip_path')->count(),
             'numberOfUsers' => User::count(),
             'numberOfMessages' => Message::count(),
             'numberOfComments' => MessageComment::count(),
@@ -59,19 +62,6 @@ class SiteStatisticsAggregator
                 ->where('media_path', 'not like', '%snapshot%')
                 ->count(),
             'numberOfScreenshots' => Page::where('media_path', 'like', '%snapshot%')->count(),
-        ];
-    }
-
-    /**
-     * @return array<string, mixed>
-     */
-    private function addedToday(): array
-    {
-        return [
-            'booksAddedToday' => Book::whereDate('created_at', today())->count(),
-            'pagesAddedToday' => Page::whereDate('created_at', today())->count(),
-            'songsAddedToday' => Song::whereDate('created_at', today())->count(),
-            'soundsAddedToday' => Sound::whereDate('created_at', today())->count(),
         ];
     }
 

@@ -131,12 +131,12 @@ Super admins can also add voices from a sample (`docs/adr/0002-voices-added-at-r
 
 Defined in `app/Console/Kernel.php`, all run weekly on Sunday (America/Los_Angeles):
 
--   `pages:cleanup-stale` — deletes pages older than 30 days whose `read_count` (a weighted popularity score, not a view tally — see `IncrementPageReadCount`) is below 2, removes emptied books, and emails a report to `super admin` users
+-   `pages:cleanup-stale` — deletes pages older than 30 days whose `read_count` (a weighted popularity score, not a view tally — see `IncrementPageReadCount`) is below 2, removes emptied books, and emails a report to `super admin` users. The report also says how much media of each kind was added and deleted since the last one sent, from `media_changes` (rows are kept, marked `reported_at`; the dashboard's site stats show their last seven days, live, beside the nightly totals): models using `CountsMediaChanges` record themselves, but a delete that goes through a query (no model event) must call `MediaChange::recordDeleted()` itself
 -   `users:generate-weekly-overviews` — AI summaries via Hugging Face
--   `send:weekly-stats-mail` — weekly digest email
+-   `send:weekly-stats-mail` — weekly digest email: the AI summary and the recipient's own contributions, with a link to the dashboard for site stats
 -   `music:sync-youtube` — daily at 13:00 if `music_enabled` setting is on (before `ai-voice:prewarm`)
 -   `messages:cleanup` — daily cleanup if `messaging_enabled` is on
--   `ai-voice:prune` — weekly, deletes AI voice clips not played in 90 days (runs even with the AI voice off)
+-   `ai-voice:prune` — weekly, deletes AI voice clips not played in 90 days (runs even with the AI voice off), before `pages:cleanup-stale` so its report counts them
 -   `ai-voice:prewarm` — daily at 14:00 (an hour after the music sync) while the AI voice is on; makes clips for new or changed spoken text, skipping cached ones, within 75% of the daily character budget. Scheduled with `--sync` in the background: a change of default voice (Santa) remakes every clip, and queued they held up every other job for an hour
 
 ### Search

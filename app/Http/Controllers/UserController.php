@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Book;
 use App\Models\Category;
+use App\Models\MediaChange;
 use App\Models\Message;
 use App\Models\MessageComment;
 use App\Models\Page;
@@ -188,6 +189,7 @@ class UserController extends Controller
             // Both settings that gate the ask, decided once on the server.
             'canAskToUnblock' => ContentBlockService::askingEnabled(),
             'siteStats' => $this->siteStats(),
+            'weeklyContributions' => $this->userWeeklyOverviewService->weeklyContributions($user),
             'adminSettings' => $canAdmin ? $this->settingsController->index() : [],
             'defaultCities' => config('world_clock.default_cities'),
             'maxCities' => config('world_clock.max_cities'),
@@ -224,6 +226,8 @@ class UserController extends Controller
         return array_merge($latest->payload, [
             'generatedAt' => $latest->date,
             'history' => $history,
+            // Live, unlike the totals: what changed in the last seven days.
+            'lastWeek' => MediaChange::lastWeek(),
         ]);
     }
 

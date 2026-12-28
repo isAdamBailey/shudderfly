@@ -228,4 +228,21 @@ class DashboardTest extends TestCase
             ->component('Profile/Account')
         );
     }
+
+    public function test_dashboard_shows_the_last_weeks_changes_and_the_users_contributions(): void
+    {
+        $user = User::factory()->create();
+        $this->travel(-8)->days();
+        Song::factory()->create();
+        $this->travelBack();
+        Song::factory()->count(2)->create();
+        Song::first()->delete();
+        Book::factory()->create(['author' => $user->name]);
+        $this->artisan('stats:aggregate-site-statistics');
+
+        $this->actingAs($user)->get(route('dashboard'))->assertInertia(fn ($page) => $page
+            ->where('siteStats.lastWeek.song', ['added' => 2, 'deleted' => 1])
+            ->where('siteStats.numberOfAiVoiceClips', 0)
+            ->where('weeklyContributions.books_last_week', 1));
+    }
 }

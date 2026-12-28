@@ -3,6 +3,7 @@
 namespace Tests\Feature\Console;
 
 use App\Models\AiVoiceClip;
+use App\Models\MediaChange;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
@@ -55,6 +56,7 @@ class PruneAiVoiceClipsTest extends TestCase
 
         $this->assertSame(3, AiVoiceClip::count());
         $this->assertCount(3, Storage::disk('s3')->allFiles());
+        $this->assertSame(0, (int) MediaChange::sum('deleted'));
     }
 
     public function test_days_option_changes_the_window(): void

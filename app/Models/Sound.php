@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Models\Traits\Blockable;
+use App\Models\Traits\CountsMediaChanges;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Storage;
@@ -11,6 +12,7 @@ use Illuminate\Support\Str;
 class Sound extends Model
 {
     use Blockable;
+    use CountsMediaChanges;
     use HasFactory;
 
     protected $fillable = [
@@ -23,6 +25,11 @@ class Sound extends Model
     protected $casts = [
         'blocked' => 'boolean',
     ];
+
+    public function mediaKind(): string
+    {
+        return 'sound';
+    }
 
     /** Sounds whose upload finished: they have a recording to play. */
     public function scopeWithAudio($query)

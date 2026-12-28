@@ -2,12 +2,14 @@
 
 namespace App\Models;
 
+use App\Models\Traits\CountsMediaChanges;
 use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 
 class AiVoiceClip extends Model
 {
+    use CountsMediaChanges;
     use HasFactory;
 
     protected $fillable = [
@@ -28,6 +30,11 @@ class AiVoiceClip extends Model
         'hits' => 'integer',
         'last_played_at' => 'datetime',
     ];
+
+    public function mediaKind(): string
+    {
+        return MediaChange::AI_VOICE_CLIP;
+    }
 
     public function getUrlAttribute(): string
     {

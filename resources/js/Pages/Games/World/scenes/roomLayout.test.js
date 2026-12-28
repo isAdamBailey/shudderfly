@@ -11,6 +11,7 @@ import {
     roomLayout,
     roomLook,
     ROOM_SIZES,
+    titleShown,
     viewBand,
     wallOf,
     wallToFace,
@@ -168,21 +169,16 @@ describe("itemBox", () => {
     it("draws an open doorway wider than a door", () => {
         expect(itemBox({ type: "door", open: true })).toEqual({
             ...ROOM_SIZES.doorway,
-            titled: true,
+            titled: false,
         });
         expect(ROOM_SIZES.doorway.width).toBeGreaterThan(ROOM_SIZES.door.width);
     });
 
-    it("draws a door as a titled doorway", () => {
+    it("draws a door as a doorway, with no name over it", () => {
         expect(itemBox({ type: "door" })).toEqual({
             ...ROOM_SIZES.door,
-            titled: true,
+            titled: false,
         });
-    });
-
-    it("leaves the way back untitled: a room's way out, and stairs", () => {
-        expect(itemBox({ type: "door", exit: true }).titled).toBe(false);
-        expect(itemBox({ type: "door", stairs: "up" }).titled).toBe(false);
     });
 
     it("draws anything else as a square, its size or the default", () => {
@@ -304,6 +300,16 @@ describe("things on a wall", () => {
             false
         );
         expect(hungUp({ wall: "left", x: 0, z: 200 }, size)).toBe(false);
+    });
+
+    it("show a gold name only over a thing on the faced wall or in the room", () => {
+        const size = { w: 900, d: 500 };
+        const onLeft = { type: "game", wall: "left", x: 0, z: 200 };
+        expect(titleShown(onLeft, { wall: "left", size })).toBe(true);
+        // Side on, a flat name would float across the room.
+        expect(titleShown(onLeft, { wall: "back", size })).toBe(false);
+        const standing = { type: "game", x: 450, z: 200 };
+        expect(titleShown(standing, { wall: "front", size })).toBe(true);
     });
 
     it("show a picture only facing the wall it hangs on", () => {

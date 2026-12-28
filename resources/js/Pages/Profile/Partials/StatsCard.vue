@@ -4,12 +4,7 @@
             v-if="statsData.generatedAt"
             class="text-xs text-gray-500 dark:text-gray-400 mb-3"
         >
-            Updated {{ statsData.generatedAt }} &middot;
-            {{ countAddS(statsData.booksAddedToday || 0, "book") }},
-            {{ countAddS(statsData.pagesAddedToday || 0, "page") }},
-            {{ countAddS(statsData.songsAddedToday || 0, "song") }},
-            {{ countAddS(statsData.soundsAddedToday || 0, "sound") }} added
-            today
+            Updated {{ statsData.generatedAt }}
         </div>
 
         <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
@@ -31,6 +26,7 @@
                                 statsData.numberOfBooks?.toLocaleString?.() ?? 0
                             }}
                         </div>
+                        <WeekChange :text="weekChange('all_books')" />
                     </div>
                 </Link>
                 <div class="flex items-center">
@@ -63,6 +59,7 @@
                                 statsData.numberOfPages?.toLocaleString?.() ?? 0
                             }}
                         </div>
+                        <WeekChange :text="weekChange('all_pages')" />
                     </div>
                 </Link>
                 <div class="flex items-center">
@@ -93,6 +90,7 @@
                                 statsData.numberOfSongs?.toLocaleString?.() ?? 0
                             }}
                         </div>
+                        <WeekChange :text="weekChange('songs')" />
                     </div>
                 </Link>
                 <div class="flex items-center">
@@ -112,7 +110,9 @@
             >
                 <Link
                     class="flex items-center"
-                    :href="route('games.index', { scene: 'guster-house.exhibit' })"
+                    :href="
+                        route('games.index', { scene: 'guster-house.exhibit' })
+                    "
                     aria-label="View sounds"
                 >
                     <i
@@ -126,6 +126,7 @@
                                 0
                             }}
                         </div>
+                        <WeekChange :text="weekChange('sounds')" />
                     </div>
                 </Link>
                 <div class="flex items-center">
@@ -157,6 +158,7 @@
                                 0
                             }}
                         </div>
+                        <WeekChange :text="weekChange('images')" />
                     </div>
                 </Link>
                 <div class="flex items-center">
@@ -189,6 +191,7 @@
                                 0
                             }}
                         </div>
+                        <WeekChange :text="weekChange('videos')" />
                     </div>
                 </Link>
                 <div class="flex items-center">
@@ -223,6 +226,7 @@
                                 0
                             }}
                         </div>
+                        <WeekChange :text="weekChange('youtube_videos')" />
                     </div>
                 </Link>
                 <div class="flex items-center">
@@ -260,6 +264,7 @@
                                 0
                             }}
                         </div>
+                        <WeekChange :text="weekChange('screenshots')" />
                     </div>
                 </Link>
                 <div class="flex items-center">
@@ -274,6 +279,38 @@
                                 statsData.numberOfScreenshots
                             )
                         "
+                    />
+                </div>
+            </div>
+
+            <!-- Voice messages and AI voice clips: nowhere to link to -->
+            <div
+                v-for="tile in voiceTiles"
+                :key="tile.key"
+                class="bg-white dark:bg-gray-800 border rounded-lg p-3 flex items-center justify-between shadow-sm"
+            >
+                <div class="flex items-center">
+                    <i
+                        class="text-2xl text-gray-400 mr-3"
+                        :class="tile.icon"
+                    ></i>
+                    <div>
+                        <div class="text-base text-gray-500">
+                            {{ tile.label }}
+                        </div>
+                        <div class="font-bold text-2xl">
+                            {{ formatCount(tile.count) }}
+                        </div>
+                        <WeekChange :text="weekChange(tile.key)" />
+                    </div>
+                </div>
+                <div class="flex items-center">
+                    <SpeakButton
+                        :disabled="speaking"
+                        class="mr-2"
+                        icon-class="ri-speak-fill text-lg"
+                        :aria-label="tile.label"
+                        @click="speakStat(tile.key, tile.count)"
                     />
                 </div>
             </div>
@@ -847,6 +884,7 @@
 
 <script setup>
 import SpeakButton from "@/Components/SpeakButton.vue";
+import WeekChange from "@/Pages/Profile/Partials/WeekChange.vue";
 import { useMusicPlayer } from "@/composables/useMusicPlayer";
 import { useSpeechSynthesis } from "@/composables/useSpeechSynthesis";
 import { useTranslations } from "@/composables/useTranslations";
@@ -892,8 +930,61 @@ function formatDate(isoString) {
     return new Date(isoString).toLocaleDateString();
 }
 
+// The kinds of media each stat counts, by its stats.<key> phrase.
+const STAT_KINDS = {
+    all_books: ["book"],
+    all_pages: ["picture", "video", "youtube_video", "screenshot", "text_page"],
+    songs: ["song"],
+    sounds: ["sound"],
+    images: ["picture"],
+    videos: ["video"],
+    youtube_videos: ["youtube_video"],
+    screenshots: ["screenshot"],
+    voice_messages: ["voice_message"],
+    ai_voice_clips: ["ai_voice_clip"],
+};
+
+// Left out until the nightly totals include them.
+const voiceTiles = computed(() =>
+    [
+        {
+            key: "voice_messages",
+            icon: "ri-mic-line",
+            label: t("media_report.voice_message"),
+            count: statsData.value.numberOfVoiceMessages,
+        },
+        {
+            key: "ai_voice_clips",
+            icon: "ri-voiceprint-line",
+            label: t("media_report.ai_voice_clip"),
+            count: statsData.value.numberOfAiVoiceClips,
+        },
+    ].filter((tile) => tile.count !== undefined)
+);
+
+// "3 added, 1 deleted this week" for this stat, or "" if nothing changed.
+function weekChange(key) {
+    const changes = STAT_KINDS[key].map(
+        (kind) => statsData.value.lastWeek?.[kind]
+    );
+    const sum = (field) =>
+        changes.reduce((total, change) => total + (change?.[field] ?? 0), 0);
+    const added = sum("added");
+    const deleted = sum("deleted");
+
+    return added || deleted
+        ? t("stats.week_change", {
+              added: formatCount(added),
+              deleted: formatCount(deleted),
+          })
+        : "";
+}
+
 function speakStat(key, count) {
-    speak(t(`stats.${key}`, { count: formatCount(count) }));
+    const total = t(`stats.${key}`, { count: formatCount(count) });
+    const change = weekChange(key);
+
+    speak(change ? `${total}. ${change}` : total);
 }
 
 function speakBookPageStat(key, book) {

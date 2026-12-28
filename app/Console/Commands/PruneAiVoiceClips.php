@@ -3,6 +3,7 @@
 namespace App\Console\Commands;
 
 use App\Models\AiVoiceClip;
+use App\Models\MediaChange;
 use Carbon\CarbonInterface;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\Storage;
@@ -65,6 +66,9 @@ class PruneAiVoiceClips extends Command
         if ($deleted === 0) {
             return false;
         }
+
+        // Deleted by a query, which fires no model event to count it.
+        MediaChange::recordDeleted(MediaChange::AI_VOICE_CLIP);
 
         if (! Storage::disk('s3')->delete($clip->path)) {
             $this->warn("Could not delete {$clip->path} from S3; it will be overwritten if the clip is made again.");

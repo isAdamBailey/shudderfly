@@ -365,6 +365,44 @@ class UserWeeklyOverviewService
         };
     }
 
+    /**
+     * How much $user added in the last week. Pages, songs and sounds don't
+     * record who added them, so they can't be counted.
+     *
+     * @return array{books_last_week: int, messages_last_week: int, comments_made: int, reactions_last_week: int}
+     */
+    public function weeklyContributions(User $user): array
+    {
+        $oneWeekAgo = now()->subWeek();
+
+        return [
+            'books_last_week' => Book::query()
+                ->where('author', $user->name)
+                ->where('created_at', '>=', $oneWeekAgo)
+                ->count(),
+            'messages_last_week' => Message::query()
+                ->where('user_id', $user->id)
+                ->where('created_at', '>=', $oneWeekAgo)
+                ->count(),
+            // Replies to other people's messages only.
+            'comments_made' => MessageComment::query()
+                ->where('user_id', $user->id)
+                ->whereIn('message_id', Message::query()
+                    ->where('user_id', '!=', $user->id)
+                    ->select('id'))
+                ->where('created_at', '>=', $oneWeekAgo)
+                ->count(),
+            'reactions_last_week' => MessageReaction::query()
+                ->where('user_id', $user->id)
+                ->where('created_at', '>=', $oneWeekAgo)
+                ->count()
+                + CommentReaction::query()
+                    ->where('user_id', $user->id)
+                    ->where('created_at', '>=', $oneWeekAgo)
+                    ->count(),
+        ];
+    }
+
     private function buildMetrics(User $user): array
     {
         $oneWeekAgo = now()->subWeek();
@@ -378,27 +416,11 @@ class UserWeeklyOverviewService
         $booksCreatedLastWeekTitles = $booksCreatedLastWeek
             ->pluck('title')
             ->all();
-        $messagesLastWeek = Message::query()
-            ->where('user_id', $user->id)
-            ->where('created_at', '>=', $oneWeekAgo)
-            ->count();
-        $messageReactionsGiven = MessageReaction::query()
-            ->where('user_id', $user->id)
-            ->where('created_at', '>=', $oneWeekAgo)
-            ->count();
-        $commentReactionsGiven = CommentReaction::query()
-            ->where('user_id', $user->id)
-            ->where('created_at', '>=', $oneWeekAgo)
-            ->count();
-        $reactionsLastWeek = $messageReactionsGiven + $commentReactionsGiven;
-
-        $commentsMade = MessageComment::query()
-            ->where('user_id', $user->id)
-            ->whereIn('message_id', Message::query()
-                ->where('user_id', '!=', $user->id)
-                ->select('id'))
-            ->where('created_at', '>=', $oneWeekAgo)
-            ->count();
+        [
+            'messages_last_week' => $messagesLastWeek,
+            'comments_made' => $commentsMade,
+            'reactions_last_week' => $reactionsLastWeek,
+        ] = $this->weeklyContributions($user);
 
         $userMessagesSubquery = Message::query()
             ->where('user_id', $user->id)
