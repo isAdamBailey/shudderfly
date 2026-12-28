@@ -27,8 +27,9 @@ Broadcast::channel(BroadcastChannel::name('messages'), function ($user) {
     return $messagingEnabled ? ['id' => $user->id, 'name' => $user->name] : false;
 });
 
-// The Games World together (issue #174). `world` is the roster of everyone
-// in the world; `world.{scene}` is the scene someone is standing in. Members
+// The Games World together (issue #174). `world.{scene}` is the scene
+// someone is standing in; who is in the world at all, and where, is said on
+// `online`, below. Members
 // are { id, name, avatar } and nothing else, `avatar` the preset id they
 // picked or null (issue #208). Scene ids are `road` or `building.room`
 // (one dot at most; a deeper id needs a third pattern), and a channel
@@ -45,7 +46,8 @@ $sceneMember = fn ($user, string $scene) => ($member = $worldMember($user))
     : false;
 
 // Everyone with the site open, on any page: the header's list of who's online.
-// The same switch and members as the world's.
+// The same switch and members as the world's. Anyone in the Games World says
+// which scene they're in here, so they can be joined from any page.
 Broadcast::channel(BroadcastChannel::name('online'), $worldMember);
 
 // Waves at one person (App\Events\Waved), heard only by them.
@@ -53,8 +55,6 @@ Broadcast::channel(
     BroadcastChannel::name('waves.{id}'),
     fn ($user, $id) => (int) $user->id === (int) $id && GamesWorld::togetherEnabled()
 );
-
-Broadcast::channel(BroadcastChannel::name('world'), $worldMember);
 
 Broadcast::channel(BroadcastChannel::name('world.{scene}'), $sceneMember);
 

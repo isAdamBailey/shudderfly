@@ -3,6 +3,7 @@
 import { router as inertia, usePage } from "@inertiajs/vue3";
 import { audioRunning, unlockAudio } from "@/composables/useAudioContext";
 import { useFlashMessage } from "@/composables/useFlashMessage";
+import { useOnline } from "@/composables/useOnline";
 import { speakGameIntro } from "@/composables/useGameIntroSpeech";
 import { primeMusicPlayback } from "@/composables/musicPlaybackUnlock";
 import { primeSpeech } from "@/composables/speechPlayback";
@@ -30,7 +31,7 @@ import { useFollow } from "./composables/useFollow.js";
 import { useSceneRouter } from "./composables/useSceneRouter.js";
 import { useWorldPresence } from "./composables/useWorldPresence.js";
 import ButtActions from "./components/ButtActions.vue";
-import WorldRoster from "./components/WorldRoster.vue";
+import FollowChip from "./components/FollowChip.vue";
 import { activate, noteOf, playedFrom } from "./interactions/index.js";
 import { playDrum } from "./drumSounds.js";
 import { playHarp } from "./harpSounds.js";
@@ -133,7 +134,9 @@ const radiosHere = () =>
 
 // Other people in the world (issue #174): logged-in visitors only, and only
 // while the site has it switched on. Off, nothing is joined at all.
+const online = useOnline();
 const presence = useWorldPresence({
+    online,
     enabled:
         useSiteSetting("world_together_enabled").value &&
         Boolean(page.props.auth?.user),
@@ -267,7 +270,7 @@ function onActivate(item) {
 // `veil` whether the world is faded out.
 const transition = reactive({ active: false, dolly: null, veil: false });
 
-// Following someone on the roster (WorldRoster) or tapped on (a scene's
+// Following someone from the header's list (OnlineList) or tapped on (a scene's
 // `stage.follow`): it walks through doors itself, and stops the moment you
 // steer (a scene's `stage.steered`).
 const follow = useFollow({
@@ -418,14 +421,14 @@ function closeCard() {
     follow.nudge();
 }
 
-/** Follows user `id`, from the roster: focus back on the stage, so the
+/** Follows user `id`, from the header's list: focus back on the stage, so the
  * keys that steer (and stop it) still reach the world. */
-function followFromRoster(id) {
+function followFromList(id) {
     follow.start(id);
-    focusStage();
+    focusWorld();
 }
 
-// Who you can invite into the place you're in (WorldRoster): everyone the
+// Who you can invite into the place you're in (OnlineList): everyone the
 // page knows but you, while messaging is on.
 const messagingEnabled = useSiteSetting("messaging_enabled");
 const invitees = computed(() =>
@@ -453,8 +456,37 @@ function invite(ids) {
             },
         }
     );
-    focusStage();
+    focusWorld();
 }
+
+/** Focus back from the header's list: to the stage, or to the card open over
+ * it, which needs it for its own keys (Escape). */
+function focusWorld() {
+    if (!card.value) return focusStage();
+    document.querySelector("[aria-modal='true'] button")?.focus();
+}
+
+// What the header's list of who's online can do while you're in here.
+const inWorld = {
+    placeName: (scene) => props.scenes[scene]?.label ?? null,
+    get place() {
+        return router.current.value?.label ?? "";
+    },
+    get leader() {
+        return follow.leader.value;
+    },
+    follow: followFromList,
+    stop: follow.stop,
+    get invitees() {
+        return invitees.value;
+    },
+    invite,
+};
+if (presence.enabled) online.world.value = inWorld;
+onBeforeUnmount(() => {
+    // Not one a newer visit has already put there.
+    if (online.world.value === inWorld) online.world.value = null;
+});
 
 // --- Layout -----------------------------------------------------------------
 
@@ -771,15 +803,9 @@ const stage = {
             />
         </div>
 
-        <WorldRoster
-            v-if="presence.enabled"
-            :roster="presence.roster.value"
-            :scenes="scenes"
-            :leader="follow.leader.value"
-            :invitees="invitees"
-            :place="router.current.value?.label ?? ''"
-            @follow="followFromRoster"
-            @invite="invite"
+        <FollowChip
+            v-if="follow.leader.value"
+            :name="follow.leader.value.name"
             @stop="follow.stop"
         />
 
@@ -839,7 +865,7 @@ const stage = {
     position: absolute;
     top: 0.75rem;
     right: 0.75rem;
-    /* Over the roster's chip and list, which reach under its panel. */
+    /* Over the follow chip, which reaches under its panel. */
     z-index: 11;
     display: flex;
     flex-direction: column;
@@ -854,10 +880,6 @@ const stage = {
     font-size: 1.35rem;
     line-height: 1;
     box-shadow: 0 2px 6px rgb(0 0 0 / 0.3);
-}
-
-.stage:has(.world-roster) .world-actions {
-    right: 5.25rem;
 }
 
 .world-actions-toggle:focus-visible {

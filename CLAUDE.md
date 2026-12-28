@@ -145,7 +145,7 @@ Laravel Scout + Meilisearch indexes `Book`, `Page`, and `Song` models. Blocked p
 
 ### Real-time
 
-Pusher + Laravel Echo for broadcasting events (`MessageCreated`, `CommentCreated`, etc.). Who's online (`presence-online`) and waves (`waves.{id}`, sent by `WaveController`) go through `composables/useOnline.js`, which keeps its channels while pages change (every page mounts a new `AuthenticatedLayout`), so moving around doesn't look like leaving. `world_together_enabled` switches both, and the Games World together, on and off, to save Pusher messages. Web Push (VAPID) for browser push notifications via `PushNotificationService`.
+Pusher + Laravel Echo for broadcasting events (`MessageCreated`, `CommentCreated`, etc.). Who's online (`presence-online`) and waves (`waves.{id}`, sent by `WaveController`) go through `composables/useOnline.js`, which keeps its channels while pages change (every page mounts a new `AuthenticatedLayout`), so moving around doesn't look like leaving. The header's list (`Layouts/Nav/OnlineList.vue`) is the only one: someone in the Games World says their scene on the same channel (`setPlace()`), which is how Join works from any page, and while you're in the world `GamesWorld.vue` hands the list its Follow and Invite through `useOnline().world`. The world has a channel only per scene (`useWorldPresence.js`). `world_together_enabled` switches both, and the Games World together, on and off, to save Pusher messages. Web Push (VAPID) for browser push notifications via `PushNotificationService`.
 
 ### Frontend structure
 

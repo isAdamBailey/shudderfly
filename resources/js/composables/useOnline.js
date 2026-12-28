@@ -15,6 +15,7 @@ import {
     reactive,
     readonly,
     ref,
+    shallowRef,
     watch,
 } from "vue";
 
@@ -37,8 +38,25 @@ export const WAVE_WAITS_MS = 60000;
 // Says which wave a tab has shown, so the person's other tabs don't show it
 // again later (a `storage` event only reaches the others).
 const SHOWN_KEY = "waves.shown";
+// After joining again, how long people have to say they're still in the scene
+// they were in before.
+export const PLACES_KEPT_MS = 3000;
+// This tab, among a person's others: each may be in a scene of its own.
+const TAB = Math.random().toString(36).slice(2, 10);
 
 const members = ref([]);
+/** Whether `online` has said who's here. */
+const ready = ref(false);
+/** Which Games World scenes each person said they're in: user id →
+ * [{ tab, scene }], the last said last. Someone not in the world has none. */
+const places = ref({});
+/** The Games World this page shows, or null: see useOnline()'s `world`. */
+const world = shallowRef(null);
+let placesTimer = null;
+// The scene you're in, or null, and whether the others may think you're in one.
+let myScene = null;
+let saidScene = false;
+let online = null;
 /** Ids waved at within WAVE_EVERY_MS. */
 const waved = reactive({});
 /** Waves still to show: [{ id, from: { id, name, avatar }, at }]. */
@@ -68,8 +86,17 @@ function connect(userId) {
         cancelWait = null;
         connectedAs = userId;
         try {
-            echo.join(channelName("online"))
-                .here((here) => (members.value = here))
+            online = echo
+                .join(channelName("online"))
+                .here((here) => {
+                    members.value = here;
+                    ready.value = true;
+                    forgetOldPlaces();
+                    // Out of the world is said again too: the first time may
+                    // have been lost with the connection.
+                    if (myScene !== null || saidScene) tellPlace();
+                    whisper("where", {});
+                })
                 .joining((member) => {
                     members.value = [
                         ...members.value.filter(
@@ -82,10 +109,18 @@ function connect(userId) {
                     members.value = members.value.filter(
                         (m) => !sameId(m.id, member.id)
                     );
+                    places.value = { ...places.value, [member.id]: [] };
                 })
                 .error(() => {
                     members.value = [];
+                    ready.value = false;
                     refused = true;
+                })
+                .listenForWhisper("place", hearPlace)
+                // Someone's tab has just come. Asked rather than told on
+                // `joining`, which says nothing of a person's second tab.
+                .listenForWhisper("where", () => {
+                    if (myScene !== null) tellPlace();
                 });
             echo.private(channelName(`waves.${userId}`))
                 .listen(".Waved", receive)
@@ -96,6 +131,8 @@ function connect(userId) {
     });
     document.addEventListener("visibilitychange", lookedAt);
     window.addEventListener("storage", shownElsewhere);
+    window.addEventListener("pagehide", tabGoing);
+    window.addEventListener("pageshow", tabBack);
 }
 
 function leaveChannels() {
@@ -103,12 +140,91 @@ function leaveChannels() {
     cancelWait = null;
     document.removeEventListener("visibilitychange", lookedAt);
     window.removeEventListener("storage", shownElsewhere);
+    window.removeEventListener("pagehide", tabGoing);
+    window.removeEventListener("pageshow", tabBack);
+    clearTimeout(placesTimer);
     if (connectedAs !== null) {
         window.Echo?.leave(channelName("online"));
         window.Echo?.leave(channelName(`waves.${connectedAs}`));
         connectedAs = null;
     }
+    online = null;
     members.value = [];
+    places.value = {};
+    ready.value = false;
+}
+
+/** Whispers to everyone online. Pusher bills a whisper nobody hears, so alone
+ * nothing goes: whoever comes asks. */
+function whisper(event, data) {
+    if (!ready.value || members.value.length < 2) return false;
+    try {
+        online.whisper(event, data);
+        return true;
+    } catch (e) {
+        console.warn("Couldn't whisper to who's online:", e);
+        return false;
+    }
+}
+
+/** Tells them which scene of the Games World this tab is in, or that it has
+ * left it. Said from a hidden tab too: it's rare, and they'd think you gone. */
+function tellPlace(scene = myScene) {
+    if (whisper("place", { scene, tab: TAB })) saidScene = scene !== null;
+}
+
+function setPlace(scene) {
+    if (scene === myScene) return;
+    myScene = scene;
+    tellPlace();
+    // Kept, as there's no knowing it went: joining again says so once more.
+    if (scene === null) saidScene = true;
+}
+
+// Closing this tab doesn't leave the channel while the person has another
+// open, so it says so itself; coming back from history undoes it.
+function tabGoing() {
+    if (myScene !== null) tellPlace(null);
+}
+
+function tabBack({ persisted }) {
+    if (persisted && myScene !== null) tellPlace();
+}
+
+/** Someone says which scene a tab of theirs is in, or null for out of the
+ * world. Pusher says who sent it, so nobody can speak for someone else. */
+function hearPlace(data, meta) {
+    const id = meta?.user_id;
+    const { scene, tab = "" } = data ?? {};
+    if (typeof tab !== "string" || !/^\w{0,20}$/.test(tab)) return;
+    if (
+        scene !== null &&
+        !(typeof scene === "string" && /^[\w.-]{1,100}$/.test(scene))
+    ) {
+        return;
+    }
+    const others = (places.value[id] ?? []).filter((p) => p.tab !== tab);
+    places.value = {
+        ...places.value,
+        [id]: scene === null ? others : [...others, { tab, scene }],
+    };
+}
+
+/** On joining (again), what was heard before may be out of date. Whoever is
+ * still in the world answers `where`; the rest goes shortly, not at once, so
+ * a follow isn't dropped over a moment's lost connection. */
+function forgetOldPlaces() {
+    const old = new Set(Object.values(places.value).flat());
+    clearTimeout(placesTimer);
+    if (!old.size) return;
+    placesTimer = setTimeout(() => {
+        places.value = Object.fromEntries(
+            Object.entries(places.value).map(([id, tabs]) => [
+                id,
+                tabs.filter((place) => !old.has(place)),
+            ])
+        );
+    }, PLACES_KEPT_MS);
 }
 
 /** Joins again if a channel refused us, or if Echo came after we'd stopped
@@ -214,16 +330,26 @@ function start() {
     });
 }
 
-function stop() {
+/** Out of everything, at once (also how a test starts afresh). */
+export function stop() {
+    clearTimeout(lingerTimer);
     lingerTimer = null;
     scope?.stop();
     scope = null;
+    myScene = null;
+    saidScene = false;
     disconnect();
 }
 
 /**
  * - `enabled`: whether the setting is on.
- * - `others`: everyone else online, by name: [{ id, name, avatar }].
+ * - `others`: everyone else online, by name: [{ id, name, avatar, scene }],
+ *   `scene` the one they're in while in the Games World, else null; `ready`
+ *   once the channel has said who's there.
+ * - `setPlace(scene)`: tells them the scene you're in, or null.
+ * - `world`: while this page is the Games World, what the list can do there
+ *   (GamesWorld.vue sets it): `placeName(scene)`, `place` (yours), `leader`
+ *   (who you follow), `follow(id)`, `stop()`, `invitees`, `invite(ids)`.
  * - `wave`: the wave at you to show now, or null; `dismissWave(id)` ends it.
  * - `waveAt(id)`: wave at someone; `waved[id]` is true until you can again.
  */
@@ -246,6 +372,10 @@ export function useOnline() {
     const others = computed(() =>
         members.value
             .filter((m) => !sameId(m.id, page.props.auth?.user?.id))
+            .map((m) => ({
+                ...m,
+                scene: places.value[m.id]?.slice(-1)[0]?.scene ?? null,
+            }))
             .sort((a, b) => a.name.localeCompare(b.name))
     );
 
@@ -268,6 +398,9 @@ export function useOnline() {
     return {
         enabled,
         others,
+        ready: readonly(ready),
+        setPlace,
+        world,
         wave: readonly(wave),
         dismissWave,
         waveAt,

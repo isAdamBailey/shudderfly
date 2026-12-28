@@ -162,7 +162,7 @@ watch(open, async (newValue) => {
                         ...contentClasses,
                     ]"
                 >
-                    <slot name="content" />
+                    <slot name="content" :close="() => (open = false)" />
                 </div>
             </div>
         </transition>

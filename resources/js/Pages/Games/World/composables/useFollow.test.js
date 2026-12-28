@@ -1,6 +1,6 @@
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, onTestFinished, vi } from "vitest";
 import { nextTick, ref, shallowRef } from "vue";
-import { doorToward, useFollow } from "./useFollow.js";
+import { AWAIT_MS, doorToward, useFollow } from "./useFollow.js";
 
 const door = (id, to) => ({ id, type: "door", to });
 
@@ -77,7 +77,20 @@ describe("useFollow", () => {
         expect(follow.following.value).toBe(8);
     });
 
+    it("follows someone who says where they are a moment after", () => {
+        const { follow, roster } = setup();
+        roster.value = [];
+        follow.startWhenHere(8);
+        expect(follow.following.value).toBe(null);
+
+        roster.value = [{ id: 8, name: "Friend", scene: "road" }];
+        expect(follow.following.value).toBe(8);
+        follow.stop();
+    });
+
     it("doesn't follow an inviter who wasn't there, or once you've steered", () => {
+        vi.useFakeTimers();
+        onTestFinished(() => void vi.useRealTimers());
         const { follow, roster, ready } = setup();
         ready.value = false;
         roster.value = [];
@@ -85,10 +98,9 @@ describe("useFollow", () => {
         ready.value = true;
         expect(follow.following.value).toBe(null);
 
-        // Arriving later doesn't start it.
-        ready.value = false;
+        // Coming into the world much later doesn't start it.
+        vi.advanceTimersByTime(AWAIT_MS);
         roster.value = [{ id: 8, name: "Friend", scene: "road" }];
-        ready.value = true;
         expect(follow.following.value).toBe(null);
 
         ready.value = false;

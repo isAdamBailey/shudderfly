@@ -71,7 +71,7 @@ class GamesWorldTogetherTest extends TestCase
         $this->together();
         $user = User::factory()->create(['name' => 'Butt Friend', 'avatar' => 'bigears-7']);
 
-        $member = $this->member($this->actingAs($user)->join('world'));
+        $member = $this->member($this->actingAs($user)->join('online'));
 
         $this->assertSame(['id' => $user->id, 'name' => 'Butt Friend', 'avatar' => 'bigears-7'], $member);
     }
@@ -81,7 +81,7 @@ class GamesWorldTogetherTest extends TestCase
         $this->together();
         $user = User::factory()->create(['avatar' => null]);
 
-        $member = $this->member($this->actingAs($user)->join('world'));
+        $member = $this->member($this->actingAs($user)->join('online'));
 
         $this->assertNull($member['avatar']);
     }
@@ -144,7 +144,7 @@ class GamesWorldTogetherTest extends TestCase
     {
         $this->together();
 
-        $this->join('world')->assertUnauthorized();
+        $this->join('online')->assertUnauthorized();
         $this->join('world.road')->assertUnauthorized();
     }
 
@@ -153,7 +153,7 @@ class GamesWorldTogetherTest extends TestCase
         $this->together(false);
         $this->actingAs(User::factory()->create());
 
-        $this->join('world')->assertForbidden();
+        $this->join('online')->assertForbidden();
         $this->join('world.road')->assertForbidden();
         $this->join('world.house.hall')->assertForbidden();
     }

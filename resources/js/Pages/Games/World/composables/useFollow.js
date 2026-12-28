@@ -1,6 +1,9 @@
 import { sameId } from "@/utils/object";
 import { computed, ref, watch } from "vue";
 
+// How long someone online has to say they're in the world.
+export const AWAIT_MS = 5000;
+
 /** The door to take from scene `from` on the way to scene `to`: the first
  * door of the way through the fewest doors, or null when there's no way
  * (or you're there). `scenes` is the registry, scene id → scene. */
@@ -38,9 +41,10 @@ export function doorToward(scenes, from, to) {
  *   WebGL). A follow that would need one it can't stops.
  *
  * Whatever the player does to steer the Butt calls stop(); so does the
- * person leaving the world. startWhenHere(id) is for an invite's link:
- * once the roster says who is in the world, it follows them if they still
- * are, and steering before then calls it off. A scene may refuse a walk (a card is up): the
+ * person leaving the world. startWhenHere(id) is for a link to someone (an
+ * invite's, or Join): it follows them once the roster has them, if that's
+ * within AWAIT_MS of knowing who's online (each then says where they are).
+ * Steering before then calls it off. A scene may refuse a walk (a card is up): the
  * stage calls nudge() once it's let go, to try again.
  */
 export function useFollow({
@@ -71,20 +75,28 @@ export function useFollow({
               ) ?? null
     );
 
-    // Who to follow once the roster says who's there, or null.
+    // Who to follow once the roster has them, or null.
     let awaited = null;
+    let awaitTimer = null;
+
+    function stopAwaiting() {
+        clearTimeout(awaitTimer);
+        awaitTimer = null;
+        awaited = null;
+    }
 
     function start(id) {
-        awaited = null;
+        stopAwaiting();
         following.value = id;
     }
 
     function stop() {
-        awaited = null;
+        stopAwaiting();
         following.value = null;
     }
 
     function startWhenHere(id) {
+        stopAwaiting();
         awaited = id;
         followAwaited();
     }
@@ -92,12 +104,15 @@ export function useFollow({
     function followAwaited() {
         if (awaited === null || !presence.ready?.value) return;
         const id = awaited;
-        awaited = null;
         if (presence.roster.value.some((m) => sameId(m.id, id))) start(id);
+        else if (!awaitTimer) {
+            awaitTimer = setTimeout(stopAwaiting, AWAIT_MS);
+        }
     }
 
-    // Sync: who was there when the roster said, not who joined since.
-    watch(() => presence.ready?.value, followAwaited, { flush: "sync" });
+    watch([() => presence.ready?.value, presence.roster], followAwaited, {
+        flush: "sync",
+    });
 
     /** Takes the next step after them: walks up to them here, or to the
      * door toward wherever they are. */
