@@ -1161,6 +1161,7 @@ return [
     'whats_new.world_menus' => 'Los menús de invitar y de acciones en el Mundo de Juegos ahora se ven igual que la lista para compartir.',
     'whats_new.easier_words' => 'Las invitaciones, los puntos y los bloqueos se cuentan con palabras más fáciles.',
     'whats_new.new_voices' => '¡El botón de hablar puede usar voces nuevas: la Mujer, el Hombre y Santa en Navidad!',
+    'whats_new.french_settings' => 'La página de ajustes de los mayores ahora también está en francés.',
     'whats_new.world_doors' => 'En el Mundo de Juegos, cada puerta ahora se parece al cuarto que hay detrás, y los nombres de los cuartos de la Biblioteca cuelgan en la pared.',
     'whats_new.urinal_game' => '¡Hay un urinario en el baño del Trasero, junto al inodoro! Tócalo para jugar a Agua en la Panza: dale de beber a Amigo Pipí, arregla sus tubos y apunta al urinario.',
     'media_report.heading' => 'Añadido y eliminado desde el último informe',

@@ -16,6 +16,7 @@ class WhatsNew
         ['date' => '2026-12-22', 'key' => 'whats_new.dashboard_week'],
         ['date' => '2026-12-22', 'key' => 'whats_new.weekly_email'],
         ['date' => '2026-12-17', 'key' => 'whats_new.urinal_game'],
+        ['date' => '2026-12-13', 'key' => 'whats_new.french_settings'],
         ['date' => '2026-12-13', 'key' => 'whats_new.world_doors'],
         ['date' => '2026-12-13', 'key' => 'whats_new.rules_list'],
         ['date' => '2026-12-06', 'key' => 'whats_new.world_menus'],
