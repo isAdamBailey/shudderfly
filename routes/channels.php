@@ -44,6 +44,16 @@ $sceneMember = fn ($user, string $scene) => ($member = $worldMember($user))
     ? $member
     : false;
 
+// Everyone with the site open, on any page: the header's list of who's online.
+// The same switch and members as the world's.
+Broadcast::channel(BroadcastChannel::name('online'), $worldMember);
+
+// Waves at one person (App\Events\Waved), heard only by them.
+Broadcast::channel(
+    BroadcastChannel::name('waves.{id}'),
+    fn ($user, $id) => (int) $user->id === (int) $id && GamesWorld::togetherEnabled()
+);
+
 Broadcast::channel(BroadcastChannel::name('world'), $worldMember);
 
 Broadcast::channel(BroadcastChannel::name('world.{scene}'), $sceneMember);
