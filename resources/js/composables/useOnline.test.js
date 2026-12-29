@@ -365,7 +365,7 @@ describe("being waved at", () => {
         const { wrapper } = use(WaveOverlay);
         waveFrom(MOM);
         await nextTick();
-        await wrapper.findAll("button").at(-1).trigger("click");
+        await wrapper.get('[data-test="wave-back"]').trigger("click");
         expect(window.axios.post).toHaveBeenCalledWith("waves.store/2");
         expect(wrapper.find('[data-test="wave"]').exists()).toBe(false);
     });
@@ -401,7 +401,7 @@ describe("being waved at", () => {
         waveFrom(MOM);
         waveFrom(DAD);
         await nextTick();
-        const waveBack = wrapper.findAll("button").at(-1);
+        const waveBack = wrapper.get('[data-test="wave-back"]');
         await waveBack.trigger("click");
         waveBack.element.click();
         expect(window.axios.post).toHaveBeenCalledTimes(1);
