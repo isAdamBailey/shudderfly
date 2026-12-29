@@ -70,10 +70,38 @@ export function blockedFloor(room) {
                 const clearance = 12;
                 return [
                     { item, x0: -half, x1: half, z0: 0, z1: edge, clearance },
-                    { item, x0: -half, x1: -entryHalf, z0: d * size - edge, z1: d * size, clearance },
-                    { item, x0: entryHalf, x1: half, z0: d * size - edge, z1: d * size, clearance },
-                    { item, x0: -half, x1: -half + edge, z0: edge, z1: d * size - edge, clearance },
-                    { item, x0: half - edge, x1: half, z0: edge, z1: d * size - edge, clearance },
+                    {
+                        item,
+                        x0: -half,
+                        x1: -entryHalf,
+                        z0: d * size - edge,
+                        z1: d * size,
+                        clearance,
+                    },
+                    {
+                        item,
+                        x0: entryHalf,
+                        x1: half,
+                        z0: d * size - edge,
+                        z1: d * size,
+                        clearance,
+                    },
+                    {
+                        item,
+                        x0: -half,
+                        x1: -half + edge,
+                        z0: edge,
+                        z1: d * size - edge,
+                        clearance,
+                    },
+                    {
+                        item,
+                        x0: half - edge,
+                        x1: half,
+                        z0: edge,
+                        z1: d * size - edge,
+                        clearance,
+                    },
                 ];
             })
     );
