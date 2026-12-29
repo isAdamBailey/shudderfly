@@ -1193,7 +1193,7 @@ return [
     'online.aria' => 'See who\'s here now. Other people here: :count',
     'waves.wave' => 'Wave',
     'waves.wave_aria' => 'Wave at :name',
-    'waves.waved' => 'Waved!',
+    'waves.waved' => 'Wave sent!',
     'waves.waving' => ':name is waving at you!',
     'waves.back' => 'Wave back',
     'waves.failed' => 'Your wave didn\'t go. Try again.',
@@ -1204,4 +1204,5 @@ return [
     'online.invite' => 'Invite',
     'online.invite_aria' => 'Invite :name to :place',
     'whats_new.join' => 'See who is playing in the Games World from any page, and tap Join to go right to them!',
+    'whats_new.small_waves' => 'When you wave at someone, the button says "Wave sent!" now, so you know it was your wave. And a wave at you is smaller, up in the corner, out of your way.',
 ];

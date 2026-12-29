@@ -23,37 +23,43 @@ function waveBack() {
 <template>
     <div
         data-test="wave"
-        class="pointer-events-auto relative flex w-full max-w-sm flex-col items-center gap-4 rounded-3xl border-4 border-amber-400 bg-white p-6 text-center text-gray-900 shadow-2xl dark:bg-gray-800 dark:text-gray-100"
+        class="flex max-w-[16rem] items-start gap-3 rounded-2xl border-2 border-amber-400 bg-white p-3 text-gray-900 shadow-xl dark:bg-gray-800 dark:text-gray-100"
     >
+        <div class="relative mr-1 shrink-0" aria-hidden="true">
+            <Avatar :user="wave.from" size="md" />
+            <span
+                class="waving-hand absolute -bottom-2 -right-3 text-2xl leading-none"
+                >👋</span
+            >
+        </div>
+        <div class="min-w-0">
+            <p class="break-words text-sm font-bold">
+                {{ t("waves.waving", { name: wave.from.name }) }}
+            </p>
+            <Button
+                type="button"
+                data-test="wave-back"
+                class="mt-2 min-h-11 !px-4"
+                :class="{ 'opacity-75': waved[wave.from.id] }"
+                :aria-disabled="!!waved[wave.from.id]"
+                @click="waveBack"
+            >
+                {{ waved[wave.from.id] ? t("waves.waved") : t("waves.back") }}
+            </Button>
+        </div>
         <button
             type="button"
-            class="absolute right-2 top-2 inline-flex h-11 w-11 items-center justify-center rounded-full text-2xl hover:bg-gray-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-400 dark:hover:bg-gray-700"
+            class="-mr-2 -mt-2 inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-xl hover:bg-gray-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-400 dark:hover:bg-gray-700"
             :aria-label="t('general.close')"
             @click="dismissWave(wave.id)"
         >
             <i class="ri-close-line" aria-hidden="true"></i>
         </button>
-        <div class="flex items-center gap-4" aria-hidden="true">
-            <Avatar :user="wave.from" size="xl" />
-            <span class="waving-hand text-7xl leading-none">👋</span>
-        </div>
-        <p class="max-w-full break-words text-2xl font-bold">
-            {{ t("waves.waving", { name: wave.from.name }) }}
-        </p>
-        <Button
-            type="button"
-            :class="{ 'opacity-75': waved[wave.from.id] }"
-            :aria-disabled="!!waved[wave.from.id]"
-            @click="waveBack"
-        >
-            {{ waved[wave.from.id] ? t("waves.waved") : t("waves.back") }}
-        </Button>
     </div>
 </template>
 
 <style scoped>
 .waving-hand {
-    display: inline-block;
     transform-origin: 70% 80%;
     animation: waving-hand 0.8s ease-in-out infinite alternate;
 }

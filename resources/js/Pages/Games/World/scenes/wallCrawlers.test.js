@@ -5,9 +5,7 @@ const wall = { w: 1000, h: 500 };
 
 describe("wall crawlers", () => {
     it("spreads them down the wall, some heading back", () => {
-        const spots = WALL_CRAWLERS.map((c) =>
-            crawlerAt(c, wall.w, wall.h, 0)
-        );
+        const spots = WALL_CRAWLERS.map((c) => crawlerAt(c, wall.w, wall.h, 0));
 
         expect(new Set(spots.map((s) => Math.round(s.x))).size).toBe(
             WALL_CRAWLERS.length

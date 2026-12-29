@@ -21,7 +21,7 @@ const SLOW = 60;
 export function crawlerAt(c, width, height, time, reduced = false) {
     const duration = reduced ? SLOW : c.duration;
     const u =
-        (((time + c.delay) % duration) + duration) % duration / duration;
+        ((((time + c.delay) % duration) + duration) % duration) / duration;
     const along = c.reverse ? 1 - u : u;
     const x = -c.size + along * (width + c.size * 2);
     const wobble = reduced ? 0 : Math.sin((time / 0.45) * Math.PI);
