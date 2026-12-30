@@ -1052,14 +1052,17 @@ return [
     'games.world.minigames.butts_not_working_freed' => '¡La caca funciona!',
     'games.world.minigames.butts_not_working_score' => '¡Arreglaste el Trasero :score veces!',
     'games.world.minigames.water_in_the_stomach' => 'Agua en la Panza',
-    'games.world.minigames.water_in_the_stomach_line' => '¡Amigo Pipí tiene sed! Toca la botella de agua tres veces para darle de beber y luego toca los tubos para girarlos hasta que el agua pueda pasar. El filtro la vuelve amarilla. Cuando la vejiga esté llena, abre el grifo y apunta al urinario.',
-    'games.world.minigames.water_in_the_stomach_thirsty' => '¡Amigo Pipí tiene sed! Dale agua.',
+    'games.world.minigames.water_in_the_stomach_line' => '¡Amigo Pipí tiene sed! Toca una botella tres veces para darle de beber. El agua hace pipí: toca los tubos para girarlos hasta que el agua pueda pasar y, cuando la vejiga esté llena, abre el grifo y apunta al urinario. El refresco hace reflujo: burbujea en la panza y vuelve a subir, ¡así que apunta rápido!',
+    'games.world.minigames.water_in_the_stomach_thirsty' => '¡Amigo Pipí tiene sed! Dale agua o refresco.',
     'games.world.minigames.water_in_the_stomach_drink' => 'Dar de beber de la botella de agua',
+    'games.world.minigames.water_in_the_stomach_drink_soda' => 'Dar de beber de la botella de refresco',
     'games.world.minigames.water_in_the_stomach_pipes' => '¡Arregla los tubos! Toca un tubo para girarlo.',
     'games.world.minigames.water_in_the_stomach_pipes_label' => 'Los tubos de Amigo Pipí',
     'games.world.minigames.water_in_the_stomach_pipe_joined' => 'Tubo :number, conectado',
     'games.world.minigames.water_in_the_stomach_pipe_loose' => 'Tubo :number, gírame',
     'games.world.minigames.water_in_the_stomach_flow' => '¡Allá va! El filtro la vuelve amarilla.',
+    'games.world.minigames.water_in_the_stomach_fizz' => '¡Burbujas, burbujas! El refresco vuelve a subir. ¡Prepárate para apuntar!',
+    'games.world.minigames.water_in_the_stomach_reflux' => '¡Burp! ¡Reflujo! ¡Apunta al urinario!',
     'games.world.minigames.water_in_the_stomach_full' => '¡La vejiga está llena! Abre el grifo y apunta al urinario.',
     'games.world.minigames.water_in_the_stomach_tap' => 'Abrir el grifo',
     'games.world.minigames.water_in_the_stomach_higher' => 'Apuntar más arriba',
@@ -1072,6 +1075,7 @@ return [
     'games.world.minigames.water_in_the_stomach_fast' => '¡Tubos superrápidos! ¡:bonus puntos más!',
     'games.world.minigames.water_in_the_stomach_score' => '¡Conseguiste :score puntos!',
     'games.world.minigames.play_again' => '🔄 Jugar otra vez',
+    'games.world.minigames.share_score' => 'Compartir mi puntuación',
     'games.world.minigames.done' => 'Listo',
 
     // Games - Cast
@@ -1205,4 +1209,5 @@ return [
     'online.invite_aria' => 'Invitar a :name a :place',
     'whats_new.join' => '¡Mira desde cualquier página quién está jugando en el Mundo de Juegos, y toca Ir para llegar hasta allí!',
     'whats_new.small_waves' => 'Cuando alguien te saluda, el mensaje ahora es más pequeño y sale en una esquina, para no estorbarte.',
+    'whats_new.soda_pop' => '¡Ahora Amigo Pipí puede beber refresco en Agua en la Panza! El agua hace pipí, pero el refresco hace reflujo. Y cuando termine un minijuego, toca Compartir mi puntuación para enseñársela a tus amigos.',
 ];

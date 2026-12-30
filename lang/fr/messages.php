@@ -1052,14 +1052,17 @@ return [
     'games.world.minigames.butts_not_working_freed' => 'Le caca fonctionne !',
     'games.world.minigames.butts_not_working_score' => 'Tu as réparé les Fesses :score fois !',
     'games.world.minigames.water_in_the_stomach' => 'De l\'Eau dans le Ventre',
-    'games.world.minigames.water_in_the_stomach_line' => 'Copain Pipi a soif ! Touche la bouteille d\'eau trois fois pour lui donner à boire, puis touche les tuyaux pour les tourner jusqu\'à ce que l\'eau passe. Le filtre la rend jaune. Quand la vessie est pleine, ouvre le robinet et vise l\'urinoir !',
-    'games.world.minigames.water_in_the_stomach_thirsty' => 'Copain Pipi a soif ! Donne-lui de l\'eau.',
+    'games.world.minigames.water_in_the_stomach_line' => 'Copain Pipi a soif ! Touche une bouteille trois fois pour lui donner à boire. L\'eau fait du pipi : touche les tuyaux pour les tourner jusqu\'à ce que l\'eau passe et, quand la vessie est pleine, ouvre le robinet et vise l\'urinoir. Le soda fait un reflux : il pétille dans le ventre et remonte tout de suite, alors vise vite !',
+    'games.world.minigames.water_in_the_stomach_thirsty' => 'Copain Pipi a soif ! Donne-lui de l\'eau ou du soda.',
     'games.world.minigames.water_in_the_stomach_drink' => 'Donner à boire avec la bouteille d\'eau',
+    'games.world.minigames.water_in_the_stomach_drink_soda' => 'Donner à boire avec la bouteille de soda',
     'games.world.minigames.water_in_the_stomach_pipes' => 'Répare les tuyaux ! Touche un tuyau pour le tourner.',
     'games.world.minigames.water_in_the_stomach_pipes_label' => 'Les tuyaux de Copain Pipi',
     'games.world.minigames.water_in_the_stomach_pipe_joined' => 'Tuyau :number, branché',
     'games.world.minigames.water_in_the_stomach_pipe_loose' => 'Tuyau :number, tourne-moi',
     'games.world.minigames.water_in_the_stomach_flow' => 'C\'est parti ! Le filtre la rend jaune.',
+    'games.world.minigames.water_in_the_stomach_fizz' => 'Ça pétille ! Le soda remonte. Prépare-toi à viser !',
+    'games.world.minigames.water_in_the_stomach_reflux' => 'Burp ! Un reflux ! Vise l\'urinoir !',
     'games.world.minigames.water_in_the_stomach_full' => 'La vessie est pleine ! Ouvre le robinet et vise l\'urinoir.',
     'games.world.minigames.water_in_the_stomach_tap' => 'Ouvrir le robinet',
     'games.world.minigames.water_in_the_stomach_higher' => 'Viser plus haut',
@@ -1072,6 +1075,7 @@ return [
     'games.world.minigames.water_in_the_stomach_fast' => 'Tuyaux super rapides ! :bonus points de plus !',
     'games.world.minigames.water_in_the_stomach_score' => 'Tu as gagné :score points !',
     'games.world.minigames.play_again' => '🔄 Rejouer',
+    'games.world.minigames.share_score' => 'Partager mon score',
     'games.world.minigames.done' => 'Terminé',
 
     // Games - Cast
@@ -1205,4 +1209,5 @@ return [
     'online.invite_aria' => 'Inviter :name ici : :place',
     'whats_new.join' => 'Vois depuis n\'importe quelle page qui joue dans le Monde des Jeux, et touche Rejoindre pour y aller tout de suite !',
     'whats_new.small_waves' => 'Quand quelqu\'un te fait coucou, le message est plus petit maintenant, dans un coin, pour ne pas te gêner.',
+    'whats_new.soda_pop' => 'Copain Pipi peut boire du soda maintenant dans De l\'Eau dans le Ventre ! L\'eau fait du pipi, mais le soda fait un reflux. Et quand un petit jeu est fini, touche Partager mon score pour le montrer à tes amis.',
 ];

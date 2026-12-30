@@ -2,8 +2,8 @@ import { getAudioContext } from "@/composables/useAudioContext";
 import { squish } from "./foodSounds.js";
 
 // Water's sounds, made on the shared AudioContext like the world's others
-// (silent until a gesture has unlocked it): a gulp of a drink, and water
-// pouring. Water in the Stomach's, but any toy may name them.
+// (silent until a gesture has unlocked it): a gulp of a drink, water
+// pouring, and the burp soda pop comes back up with. Water in the Stomach's, but any toy may name them.
 
 /** A drink: two low glugs, the second a little deeper. */
 export function playGulp() {
@@ -19,6 +19,43 @@ export function playGulp() {
         gain: 0.3,
         type: "sine",
     });
+}
+
+/** A big burp: a low buzz that warbles, and drops away at the end. */
+export function playBurp() {
+    const ctx = getAudioContext();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+    const end = now + 0.9;
+    const osc = ctx.createOscillator();
+    osc.type = "sawtooth";
+    osc.frequency.setValueAtTime(75, now);
+    osc.frequency.linearRampToValueAtTime(125, now + 0.25);
+    osc.frequency.linearRampToValueAtTime(60, end);
+    // The warble: the pitch shaken fast.
+    const warble = ctx.createOscillator();
+    warble.type = "square";
+    warble.frequency.value = 26;
+    const depth = ctx.createGain();
+    depth.gain.value = 22;
+    warble.connect(depth);
+    depth.connect(osc.frequency);
+    // Muffled, as from inside a tummy.
+    const filter = ctx.createBiquadFilter();
+    filter.type = "lowpass";
+    filter.frequency.value = 650;
+    const gain = ctx.createGain();
+    gain.gain.setValueAtTime(0.0001, now);
+    gain.gain.exponentialRampToValueAtTime(0.4, now + 0.06);
+    gain.gain.setValueAtTime(0.4, now + 0.6);
+    gain.gain.exponentialRampToValueAtTime(0.0008, end);
+    osc.connect(filter);
+    filter.connect(gain);
+    gain.connect(ctx.destination);
+    for (const source of [osc, warble]) {
+        source.start(now);
+        source.stop(end + 0.02);
+    }
 }
 
 // The pour's rush of water, made once per sample rate. Water in the

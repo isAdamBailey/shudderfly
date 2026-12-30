@@ -13,6 +13,7 @@ import GlassPipe from "./GlassPipe.vue";
 import {
     COLS,
     CUPS,
+    DRINKS,
     DROP_SECONDS,
     FAST_BONUS,
     FILTER_AT,
@@ -24,14 +25,16 @@ import {
     fits,
     inBowl,
     isAiming,
+    isPouring,
     useWaterInTheStomach,
 } from "./useWaterInTheStomach.js";
 import { clamp } from "../../composables/useGamesWorld.js";
 
 // Water in the Stomach, from the urinal in the Butt's bathroom: a glass
-// buddy drinks, you turn the pipes inside it so the water gets through
+// buddy drinks. With water, you turn the pipes inside it so it gets through
 // (the filter turns it yellow), and then you open the tap on its bladder
-// and aim the stream into the urinal. Nothing but plumbing is ever shown.
+// and aim the stream into the urinal. With soda pop, it fizzes in the tummy
+// and comes back up out of the mouth: reflux, to aim there too. Nothing but plumbing is ever shown.
 // Like every minigame it reaches the world only through `kit`
 // (minigames/index.js).
 const props = defineProps({
@@ -49,7 +52,8 @@ const { state } = game;
 const secondsLeft = computed(() => Math.ceil(state.timeLeft));
 
 // --- The stage, in percent of the field ----------------------------------------
-// The stream leaves the faucet's nozzle (`tap`, measured once it's drawn)
+// The stream leaves the faucet's nozzle (`tap`), or the mouth (`lips`) for
+// reflux, both measured once they're drawn,
 // and lands on the urinal at LAND_X, as high as the aim: HIGH for 1, LOW
 // for 0. The urinal is drawn in URINAL, in its own 40 × 100 box, its bowl
 // lined up with the aims that land in it.
@@ -69,16 +73,21 @@ BOWL.middle = (BOWL.top + BOWL.bottom) / 2;
 BOWL.half = (BOWL.bottom - BOWL.top) / 2;
 
 const tap = ref({ x: 58, y: 88 });
+const lips = ref({ x: 30, y: 23 });
+const isSoda = computed(() => state.kind === "soda");
 const landingY = computed(() => heightOf(state.landing));
 const aimed = computed(() => inBowl(state.landing));
 const stream = computed(() => {
-    const { x, y } = tap.value;
+    const { x, y } = isSoda.value ? lips.value : tap.value;
     const midX = (x + LAND_X) / 2;
     const lift = Math.min(y, landingY.value) - 18;
     return `M ${x} ${y} Q ${midX} ${lift} ${LAND_X} ${landingY.value}`;
 });
-// The bladder's full: something to aim, until the pour's done.
+// Something to aim, until the pour's done.
 const aiming = computed(() => isAiming(state.phase));
+const pouring = computed(() => isPouring(state.phase));
+// The bladder's full, or emptying.
+const peeing = computed(() => aiming.value && !isSoda.value);
 // The puddle under the urinal grows with every drop that misses.
 const DROPS_PER_POUR = POUR_SECONDS / DROP_SECONDS;
 const puddle = computed(() =>
@@ -103,7 +112,11 @@ const TAP_JOINS = ["w", "e"];
 /** How full ROUTE tile `index` is, 0..1, as the water runs down. */
 const fillOf = (index) => clamp(state.flow - index, 0, 1);
 const filled = (index) => fillOf(index) > 0;
-const waterOf = (index) => (index >= FILTER_AT ? "#facc15" : "#38bdf8");
+const SODA = "#92400e";
+const waterOf = (index) => {
+    if (isSoda.value) return SODA;
+    return index >= FILTER_AT ? "#facc15" : "#38bdf8";
+};
 // The water runs while it's on its way, and out to the tap as it pours.
 const flowingAt = (index) =>
     state.phase === "flow" && filled(index) && fillOf(index + 1) < 1;
@@ -113,8 +126,9 @@ const levelOf = (index) => {
     const part = ROUTE[index].part;
     if (part === "bladder") {
         if (state.phase === "pour") return state.pourLeft * 0.85;
-        return aiming.value ? 0.85 : fillOf(index) * 0.3;
+        return peeing.value ? 0.85 : fillOf(index) * 0.3;
     }
+    if (isSoda.value) return fillOf(index) * 0.9;
     return filled(index) ? 0.35 + 0.25 * fillOf(index) : 0;
 };
 // Each part's inside (where its water is drawn), in its 100 × 100 box: the
@@ -130,6 +144,13 @@ const ORGANS = {
     round: { is: "ellipse", attrs: { cx: 50, cy: 50, rx: 38, ry: 34 } },
 };
 const organOf = (part) => ORGANS[part === "filter" ? "filter" : "round"];
+// Soda pop's bubbles, rising through the tummy.
+const FIZZ = [
+    { cx: 30, r: 4, delay: 0 },
+    { cx: 42, r: 6, delay: -0.5 },
+    { cx: 55, r: 3.5, delay: -0.25 },
+    { cx: 66, r: 5, delay: -0.75 },
+];
 const BULLSEYE = [
     { rx: 5, ry: 3.4, ring: "red" },
     { rx: 3.3, ry: 2.2, ring: "white" },
@@ -162,7 +183,7 @@ function say(line) {
     props.kit.speak(line);
 }
 
-const cupButton = ref(null);
+const cupButtons = {};
 const tapButton = ref(null);
 const pipeButtons = {};
 
@@ -171,6 +192,14 @@ watch(
     async (phase) => {
         if (phase === "pipes") say(say_("pipes"));
         if (phase === "flow") say(say_("flow"));
+        if (phase === "fizz") {
+            props.kit.playSound("hiss");
+            say(say_("fizz"));
+        }
+        if (phase === "reflux") {
+            props.kit.playSound("burp");
+            say(say_("reflux"));
+        }
         if (phase === "full") {
             props.kit.playSound("bell");
             say(say_("full"));
@@ -187,12 +216,14 @@ watch(
         // Focus follows what's next to do.
         await nextTick();
         const next = {
-            drink: () => cupButton.value,
+            drink: () => cupButtons.water,
             pipes: () =>
                 pipeButtons[
                     ROUTE.findIndex((_, i) => pipeButtons[i] && !pipeFits(i))
                 ],
             full: () => tapButton.value,
+            // Nothing to press, but the arrow keys aim.
+            fizz: () => field.value,
         }[phase]?.();
         next?.focus({ preventScroll: true });
     }
@@ -207,11 +238,18 @@ const TIP_MS = 650;
 const tipping = ref(false);
 const tips = ref(0);
 let tipTimer = 0;
-// How full the bottle is: emptier with every drink.
-const bottleLeft = computed(() => 1 - (state.cups / CUPS) * 0.85);
+const DRINK_LABELS = { water: "drink", soda: "drink_soda" };
+/** Whether `kind`'s bottle is out: both, until one is picked. */
+const offered = (kind) =>
+    state.phase === "drink" && (state.kind ?? kind) === kind;
+/** `kind`'s tips: only the bottle picked tips, the other stays put. */
+const tipsOf = (kind) => (state.kind === kind ? tips.value : 0);
+/** How full `kind`'s bottle is: emptier with every drink. */
+const leftIn = (kind) =>
+    state.kind === kind ? 1 - (state.cups / CUPS) * 0.85 : 1;
 
-function drink() {
-    const result = game.drink();
+function drink(kind) {
+    const result = game.drink(kind);
     if (!result) return;
     props.kit.playSound("gulp");
     tips.value++;
@@ -276,7 +314,7 @@ const POUR_SOUND_SECONDS = 1.1;
 let pourSound = 0;
 
 useMinigameLoop((dt) => {
-    if (state.phase === "flow" || state.phase === "pour") {
+    if (state.phase === "flow" || pouring.value) {
         pourSound -= dt;
         if (pourSound <= 0) {
             props.kit.playSound("pour");
@@ -292,16 +330,22 @@ useMinigameLoop((dt) => {
     }
 });
 
-// Where the faucet's nozzle is on the field, for the stream to start at.
+// Where the faucet's nozzle and the mouth are on the field, for the streams
+// to start at.
 const nozzle = ref(null);
+const mouth = ref(null);
 function measure() {
     const box = field.value?.getBoundingClientRect();
-    const tip = nozzle.value?.getBoundingClientRect();
-    if (!box?.width || !box.height || !tip) return;
-    tap.value = {
-        x: ((tip.left + tip.width / 2 - box.left) / box.width) * 100,
-        y: ((tip.top + tip.height / 2 - box.top) / box.height) * 100,
+    if (!box?.width || !box.height) return;
+    const middleOf = (el) => {
+        const at = el.getBoundingClientRect();
+        return {
+            x: ((at.left + at.width / 2 - box.left) / box.width) * 100,
+            y: ((at.top + at.height / 2 - box.top) / box.height) * 100,
+        };
     };
+    if (nozzle.value) tap.value = middleOf(nozzle.value);
+    if (mouth.value) lips.value = middleOf(mouth.value);
 }
 watch(aiming, (now) => now && measure());
 // The card the game's in can change size without the window doing so.
@@ -319,7 +363,7 @@ onMounted(() => {
     }
     measure();
     say(say_("thirsty"));
-    cupButton.value?.focus({ preventScroll: true });
+    cupButtons.water?.focus({ preventScroll: true });
 });
 </script>
 
@@ -327,7 +371,8 @@ onMounted(() => {
     <div
         ref="field"
         class="wis-field"
-        :class="{ 'wis-still': still }"
+        :class="{ 'wis-still': still, 'wis-soda': isSoda }"
+        tabindex="-1"
         @keydown="keyDown"
         @keyup="keyUp"
         @pointerdown="pointDown"
@@ -390,11 +435,13 @@ onMounted(() => {
                 <span class="wis-eye wis-eye-left" aria-hidden="true" />
                 <span class="wis-eye wis-eye-right" aria-hidden="true" />
                 <span
+                    ref="mouth"
                     aria-hidden="true"
                     class="wis-mouth"
                     :class="{
                         'wis-mouth-gulp':
                             state.phase === 'drink' && state.cups > 0,
+                        'wis-mouth-reflux': state.phase === 'reflux',
                     }"
                 >
                     <span
@@ -403,14 +450,17 @@ onMounted(() => {
                             height: `${
                                 state.phase === 'drink'
                                     ? (state.cups / CUPS) * 100
+                                    : state.phase === 'reflux'
+                                    ? 100
                                     : 0
                             }%`,
                         }"
                     />
                 </span>
 
-                <!-- The water bottle beside the head, at the mouth: a tap
-                     tips it over the mouth to pour a drink in. -->
+                <!-- A bottle either side of the head, at the mouth: water,
+                     and soda pop. A tap tips it over the mouth to pour a
+                     drink in, and puts the other away. -->
                 <span class="wis-bottle-anchor">
                     <span
                         v-if="tipping"
@@ -418,24 +468,32 @@ onMounted(() => {
                         class="wis-sip"
                         aria-hidden="true"
                     />
-                    <Transition :duration="TIP_MS">
+                    <Transition
+                        v-for="kind in DRINKS"
+                        :key="kind"
+                        :duration="TIP_MS"
+                    >
                         <button
-                            v-if="state.phase === 'drink'"
-                            ref="cupButton"
+                            v-if="offered(kind)"
+                            :ref="(el) => (cupButtons[kind] = el)"
                             type="button"
                             class="wis-cup"
-                            :aria-label="say_('drink')"
-                            @click="drink"
+                            :class="`wis-cup-${kind}`"
+                            :aria-label="say_(DRINK_LABELS[kind])"
+                            @click="drink(kind)"
                         >
                             <svg
-                                :key="tips"
+                                :key="tipsOf(kind)"
                                 viewBox="0 0 30 64"
                                 class="wis-bottle"
-                                :class="{ 'wis-bottle-tip': tipping }"
+                                :class="{
+                                    'wis-bottle-tip':
+                                        tipping && state.kind === kind,
+                                }"
                                 aria-hidden="true"
                             >
                                 <defs>
-                                    <clipPath id="wis-bottle-inside">
+                                    <clipPath :id="`wis-${kind}-inside`">
                                         <path :d="BOTTLE_BODY" />
                                     </clipPath>
                                 </defs>
@@ -447,10 +505,10 @@ onMounted(() => {
                                 />
                                 <rect
                                     x="0"
-                                    :y="62 - 44 * bottleLeft"
+                                    :y="62 - 44 * leftIn(kind)"
                                     width="30"
                                     height="64"
-                                    clip-path="url(#wis-bottle-inside)"
+                                    :clip-path="`url(#wis-${kind}-inside)`"
                                     class="wis-bottle-water"
                                 />
                                 <rect
@@ -460,7 +518,17 @@ onMounted(() => {
                                     height="12"
                                     class="wis-bottle-label"
                                 />
+                                <!-- Water's drop, or soda pop's bubbles. -->
+                                <g
+                                    v-if="kind === 'soda'"
+                                    class="wis-bottle-bubbles"
+                                >
+                                    <circle cx="10" cy="41" r="2.4" />
+                                    <circle cx="16" cy="38" r="1.7" />
+                                    <circle cx="20" cy="42" r="2" />
+                                </g>
                                 <path
+                                    v-else
                                     d="M15 36.5 Q18.5 41 15 43.5 Q11.5 41 15 36.5 Z"
                                     class="wis-bottle-drop"
                                 />
@@ -490,7 +558,9 @@ onMounted(() => {
                                 />
                             </svg>
                             <span class="wis-cup-count" aria-hidden="true"
-                                >{{ state.cups }}/{{ CUPS }}</span
+                                >{{ state.kind === kind ? state.cups : 0 }}/{{
+                                    CUPS
+                                }}</span
                             >
                         </button>
                     </Transition>
@@ -609,6 +679,21 @@ onMounted(() => {
                                         ry="3"
                                         class="wis-surface"
                                     />
+                                    <template
+                                        v-if="isSoda && levelOf(spot.index) > 0"
+                                    >
+                                        <circle
+                                            v-for="bubble in FIZZ"
+                                            :key="bubble.cx"
+                                            :cx="bubble.cx"
+                                            cy="78"
+                                            :r="bubble.r"
+                                            :style="{
+                                                animationDelay: `${bubble.delay}s`,
+                                            }"
+                                            class="wis-fizz"
+                                        />
+                                    </template>
                                 </template>
                             </g>
                         </svg>
@@ -625,7 +710,7 @@ onMounted(() => {
                         <svg viewBox="0 0 100 100" class="wis-pipe-art">
                             <GlassPipe
                                 :joins="TAP_JOINS"
-                                :fill="aiming ? 1 : 0"
+                                :fill="peeing ? 1 : 0"
                                 color="#facc15"
                                 :flowing="state.phase === 'pour'"
                             />
@@ -756,8 +841,9 @@ onMounted(() => {
                 :rx="puddle"
                 :ry="puddle / 5"
                 class="wis-puddle"
+                :class="{ 'wis-puddle-soda': state.spilled === 'soda' }"
             />
-            <template v-if="state.phase === 'pour'">
+            <template v-if="pouring">
                 <path
                     :d="stream"
                     class="wis-stream-edge"
@@ -771,7 +857,7 @@ onMounted(() => {
             </template>
             <!-- Before it pours: a dotted line to where it would land. -->
             <path
-                v-if="state.phase === 'full'"
+                v-if="aiming && !pouring"
                 :d="stream"
                 class="wis-preview"
                 vector-effect="non-scaling-stroke"
@@ -783,7 +869,7 @@ onMounted(() => {
             class="wis-landing"
             :class="{
                 'wis-landing-in': aimed,
-                'wis-landing-pouring': state.phase === 'pour',
+                'wis-landing-pouring': pouring,
             }"
             :style="{ left: `${LAND_X}%`, top: `${landingY}%` }"
             aria-hidden="true"
@@ -924,6 +1010,7 @@ onMounted(() => {
 .wis-field {
     position: absolute;
     inset: 0;
+    outline: none;
     overflow: hidden;
     touch-action: none;
     user-select: none;
@@ -1051,6 +1138,16 @@ onMounted(() => {
     transition: height 0.25s ease-out;
 }
 
+.wis-soda .wis-mouth-water {
+    background: #92400e;
+}
+
+/* Wide open as it comes back up. */
+.wis-mouth-reflux {
+    height: 0.55em;
+    animation: wis-gulp 0.4s ease-in-out infinite;
+}
+
 .wis-mouth-gulp {
     animation: wis-gulp 0.3s ease-out;
 }
@@ -1135,6 +1232,20 @@ onMounted(() => {
     opacity: 0.45;
     transform-origin: 50px 50px;
     animation: wis-slosh 1.4s ease-in-out infinite;
+}
+
+/* Soda pop's bubbles, up through the tummy and away. */
+.wis-fizz {
+    fill: #fde68a;
+    opacity: 0.8;
+    animation: wis-fizz 1s linear infinite;
+}
+
+@keyframes wis-fizz {
+    to {
+        transform: translateY(-58px);
+        opacity: 0.2;
+    }
 }
 
 @keyframes wis-slosh {
@@ -1270,6 +1381,15 @@ onMounted(() => {
     opacity: 0.8;
 }
 
+.wis-soda .wis-stream-edge,
+.wis-soda .wis-preview {
+    stroke: #78350f;
+}
+
+.wis-soda .wis-stream {
+    stroke: #d97706;
+}
+
 /* Where it lands: a ring while you line it up, a splash while it pours. */
 .wis-landing {
     position: absolute;
@@ -1290,6 +1410,14 @@ onMounted(() => {
     border: 0;
     background: radial-gradient(#fef08a, #facc15 60%, transparent 70%);
     animation: wis-splash 0.25s ease-out infinite alternate;
+}
+
+.wis-soda .wis-landing-pouring {
+    background: radial-gradient(#fde68a, #b45309 60%, transparent 70%);
+}
+
+.wis-puddle.wis-puddle-soda {
+    fill: rgb(146 64 14 / 0.5);
 }
 
 .wis-puddle {
@@ -1352,6 +1480,13 @@ onMounted(() => {
     width: 1.05em;
     height: 2.25em;
     border-radius: 0.2em;
+}
+
+/* Soda pop's on the other side of the head, the same bottle the other way
+   round, so it tips toward the mouth too. */
+.wis-cup-soda {
+    left: -2.75em;
+    transform: scaleX(-1);
 }
 
 .wis-bottle {
@@ -1421,6 +1556,37 @@ onMounted(() => {
     transform-origin: top;
     transform: scaleY(0);
     animation: wis-sip 0.65s ease-in-out;
+}
+
+.wis-soda .wis-sip {
+    background: linear-gradient(#d97706, #92400e);
+}
+
+.wis-cup-soda .wis-bottle-plastic {
+    fill: rgb(254 243 199 / 0.55);
+    stroke: #78350f;
+}
+
+.wis-cup-soda .wis-bottle-water {
+    fill: #78350f;
+}
+
+.wis-cup-soda .wis-bottle-label,
+.wis-cup-soda .wis-bottle-cap {
+    fill: #dc2626;
+}
+
+.wis-cup-soda .wis-bottle-ridges {
+    stroke: #451a03;
+}
+
+.wis-bottle-bubbles {
+    fill: #fff;
+}
+
+/* Turned back round, to read. */
+.wis-cup-soda .wis-cup-count {
+    transform: translateX(-50%) scaleX(-1);
 }
 
 .wis-cup-count {

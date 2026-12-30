@@ -1052,14 +1052,17 @@ return [
     'games.world.minigames.butts_not_working_freed' => 'Poop is working!',
     'games.world.minigames.butts_not_working_score' => 'You fixed the Butt :score times!',
     'games.world.minigames.water_in_the_stomach' => 'Water in the Stomach',
-    'games.world.minigames.water_in_the_stomach_line' => 'Pee Buddy is thirsty! Tap the water bottle three times to give it a drink, then tap the pipes to turn them until the water can get through. The filter turns it yellow. When the bladder is full, turn on the tap and aim for the urinal!',
-    'games.world.minigames.water_in_the_stomach_thirsty' => 'Pee Buddy is thirsty! Give it water.',
+    'games.world.minigames.water_in_the_stomach_line' => 'Pee Buddy is thirsty! Tap a bottle three times to give it a drink. Water makes pee: tap the pipes to turn them until the water can get through, and when the bladder is full, turn on the tap and aim for the urinal. Soda pop makes reflux: it fizzes in the tummy and comes right back up, so aim fast!',
+    'games.world.minigames.water_in_the_stomach_thirsty' => 'Pee Buddy is thirsty! Give it water or soda pop.',
     'games.world.minigames.water_in_the_stomach_drink' => 'Give a drink from the water bottle',
+    'games.world.minigames.water_in_the_stomach_drink_soda' => 'Give a drink from the soda pop bottle',
     'games.world.minigames.water_in_the_stomach_pipes' => 'Fix the pipes! Tap a pipe to turn it.',
     'games.world.minigames.water_in_the_stomach_pipes_label' => 'Pee Buddy\'s pipes',
     'games.world.minigames.water_in_the_stomach_pipe_joined' => 'Pipe :number, joined up',
     'games.world.minigames.water_in_the_stomach_pipe_loose' => 'Pipe :number, turn me',
     'games.world.minigames.water_in_the_stomach_flow' => 'Here it goes! The filter makes it yellow.',
+    'games.world.minigames.water_in_the_stomach_fizz' => 'Fizz, fizz! The soda pop is coming back up. Get ready to aim!',
+    'games.world.minigames.water_in_the_stomach_reflux' => 'Burp! Reflux! Aim for the urinal!',
     'games.world.minigames.water_in_the_stomach_full' => 'The bladder is full! Turn on the tap and aim for the urinal.',
     'games.world.minigames.water_in_the_stomach_tap' => 'Turn on the tap',
     'games.world.minigames.water_in_the_stomach_higher' => 'Aim higher',
@@ -1072,6 +1075,7 @@ return [
     'games.world.minigames.water_in_the_stomach_fast' => 'Super fast pipes! :bonus more points!',
     'games.world.minigames.water_in_the_stomach_score' => 'You got :score points!',
     'games.world.minigames.play_again' => '🔄 Play again',
+    'games.world.minigames.share_score' => 'Share my score',
     'games.world.minigames.done' => 'All done',
 
     // Games - Cast
@@ -1205,4 +1209,5 @@ return [
     'online.invite_aria' => 'Invite :name to :place',
     'whats_new.join' => 'See who is playing in the Games World from any page, and tap Join to go right to them!',
     'whats_new.small_waves' => 'When you wave at someone, the button says "Wave sent!" now, so you know it was your wave. And a wave at you is smaller, up in the corner, out of your way.',
+    'whats_new.soda_pop' => 'Pee Buddy can drink soda pop now in Water in the Stomach! Water makes pee, but soda pop makes reflux. And when a small game is over, tap Share my score to show your friends.',
 ];
