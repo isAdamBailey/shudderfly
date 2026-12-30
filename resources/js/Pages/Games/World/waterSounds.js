@@ -3,7 +3,7 @@ import { squish } from "./foodSounds.js";
 
 // Water's sounds, made on the shared AudioContext like the world's others
 // (silent until a gesture has unlocked it): a gulp of a drink, water
-// pouring, and the burp soda pop comes back up with. Water in the Stomach's, but any toy may name them.
+// pouring, and the burp soda pop comes back up with. Drinks in the Stomach's, but any toy may name them.
 
 /** A drink: two low glugs, the second a little deeper. */
 export function playGulp() {
@@ -58,7 +58,7 @@ export function playBurp() {
     }
 }
 
-// The pour's rush of water, made once per sample rate. Water in the
+// The pour's rush of water, made once per sample rate. Drinks in the
 // Stomach repeats the pour just under this, so pours run together.
 const CLIP_SECONDS = 1.2;
 let rush = null;

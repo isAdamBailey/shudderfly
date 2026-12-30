@@ -1,6 +1,6 @@
 import { FOOTPRINTS } from "./footprints.js";
 
-// The Butt's bathroom urinal (Water in the Stomach): a wall-hung porcelain
+// The Butt's bathroom urinal (Drinks in the Stomach): a wall-hung porcelain
 // urinal, a deep oval bowl open to the room with a rolled rim and a blue
 // cake in its bottom, a chrome flush valve and lever over it, and a chrome
 // waste pipe down the wall to the floor. One unit tall, its back at z = 0.

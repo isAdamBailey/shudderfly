@@ -478,7 +478,7 @@ class GamesWorldScenesTest extends TestCase
         $urinal = collect(GamesWorld::scenes()['house.bathroom']['interactables'])->firstWhere('minigame', 'water-in-the-stomach');
 
         $this->assertSame('minigame', $urinal['type']);
-        $this->assertSame('Water in the Stomach', $urinal['label']);
+        $this->assertSame('Drinks in the Stomach', $urinal['label']);
         $this->assertSame('urinal', $urinal['model']);
         $this->assertSame('You got :score points!', $urinal['score']);
         $this->assertFalse($urinal['titled']);

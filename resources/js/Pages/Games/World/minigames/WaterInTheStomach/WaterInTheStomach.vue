@@ -30,7 +30,7 @@ import {
 } from "./useWaterInTheStomach.js";
 import { clamp } from "../../composables/useGamesWorld.js";
 
-// Water in the Stomach, from the urinal in the Butt's bathroom: a glass
+// Drinks in the Stomach, from the urinal in the Butt's bathroom: a glass
 // buddy drinks. With water, you turn the pipes inside it so it gets through
 // (the filter turns it yellow), and then you open the tap on its bladder
 // and aim the stream into the urinal. With soda pop, it fizzes in the tummy
@@ -1035,7 +1035,7 @@ onMounted(() => {
     z-index: 3;
 }
 
-/* --- Pee Buddy --- */
+/* --- Tummy Buddy --- */
 
 .wis-buddy {
     position: absolute;

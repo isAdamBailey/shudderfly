@@ -102,7 +102,7 @@ export function fits(tile, turns) {
 }
 
 /**
- * Water in the Stomach, headless: Pee Buddy by the Butt's urinal
+ * Drinks in the Stomach, headless: Tummy Buddy by the Butt's urinal
  * drinks (`drink(kind)`, CUPS times, all of the first one's kind). Water
  * has to get through its pipes: turn each pipe (`turn(index)`, an index into ROUTE) until every
  * one joins up. The water runs down, turning yellow in the filter, and
