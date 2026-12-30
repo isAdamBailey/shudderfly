@@ -27,6 +27,8 @@ const props = defineProps({
     },
     gameSlug: { type: String, default: undefined },
     score: { type: Number, default: undefined },
+    // Words beside the button's icon (icon only without them).
+    label: { type: String, default: undefined },
     pageId: { type: [Number, String], default: undefined },
     songId: { type: [Number, String], default: undefined },
     movieTmdbId: { type: [Number, String], default: undefined },
@@ -274,6 +276,9 @@ const shareAriaLabel = computed(() => {
     if (hasDailyShareLimit.value && hasSharedToday.value) {
         return t("already_shared_today");
     }
+    if (props.label) {
+        return props.label;
+    }
     if (props.kind === "song") {
         return t("song.share_aria");
     }
@@ -427,7 +432,8 @@ onUnmounted(() => {
                 ref="shareButtonRef"
                 type="button"
                 :disabled="isShareDisabled || sharing || confirmPending"
-                class="h-10 w-10 flex items-center justify-center"
+                class="h-10 flex items-center justify-center"
+                :class="label ? 'gap-2' : 'w-10'"
                 :title="shareIconTitle"
                 :aria-label="shareAriaLabel"
                 @click="handleTriggerClick"
@@ -437,6 +443,7 @@ onUnmounted(() => {
                     class="ri-loader-line text-xl animate-spin"
                 ></i>
                 <i v-else class="ri-share-line text-xl"></i>
+                <span v-if="label">{{ label }}</span>
             </Button>
             <Teleport to="body">
                 <div

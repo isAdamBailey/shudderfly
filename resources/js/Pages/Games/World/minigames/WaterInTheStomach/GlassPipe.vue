@@ -1,7 +1,7 @@
 <script setup>
 import { computed } from "vue";
 
-// One tile's run of glass pipe in Water in the Stomach, drawn into its
+// One tile's run of glass pipe in Drinks in the Stomach, drawn into its
 // tile's 100 × 100 box (a <g>, for the tile's own <svg>): a glass tube
 // with metal couplings where it meets the next tile, bent round in a curve
 // at a corner. The tube turns with the pipe (`turns`); the water inside

@@ -11,8 +11,10 @@ import {
 import WaterInTheStomach from "./WaterInTheStomach.vue";
 import {
     CUPS,
+    FIZZ_SECONDS,
     FLOW_SECONDS,
     POUR_SECONDS,
+    REFLUX_SECONDS,
     ROUND_SECONDS,
     ROUTE,
     fits,
@@ -127,6 +129,37 @@ describe("WaterInTheStomach", () => {
         expect(first.get(".glass-pipe-water").attributes("style")).toContain(
             "#38bdf8"
         );
+    });
+
+    it("offers soda pop too, which burps back up out of the mouth", async () => {
+        const { kit } = mountGame();
+        expect(wrapper.findAll(".wis-cup")).toHaveLength(2);
+        await wrapper.get(".wis-cup-soda").trigger("click");
+        // The first sip puts the water away.
+        expect(wrapper.vm.$.setupState.offered("water")).toBe(false);
+        for (let cup = 1; cup < CUPS; cup++) {
+            await wrapper.get(".wis-cup-soda").trigger("click");
+        }
+        await nextTick();
+        expect(kit.speak).toHaveBeenCalledWith(`${KEY}_fizz`);
+        expect(wrapper.find(".wis-preview").exists()).toBe(true);
+        // The arrow keys aim it at once.
+        expect(document.activeElement).toBe(wrapper.get(".wis-field").element);
+
+        run(FIZZ_SECONDS + 0.1);
+        await nextTick();
+        expect(kit.playSound).toHaveBeenCalledWith("burp");
+        expect(kit.speak).toHaveBeenCalledWith(`${KEY}_reflux`);
+        expect(wrapper.find(".wis-stream").exists()).toBe(true);
+        expect(wrapper.find(".wis-fizz").exists()).toBe(true);
+        // Nothing gets to the bladder.
+        expect(
+            wrapper.find(".wis-part-bladder .glass-pipe-water").exists()
+        ).toBe(false);
+
+        run(REFLUX_SECONDS);
+        await nextTick();
+        expect(wrapper.find(".wis-done").exists()).toBe(true);
     });
 
     it("steers with the arrow keys", async () => {

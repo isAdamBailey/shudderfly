@@ -250,7 +250,7 @@ final class GamesWorld
 
     /** Named sounds a toy's `sound` may use: sounds.js (a Vitest test keeps
      * them in step). */
-    public const SOUNDS = ['hiss', 'tick', 'bell', 'chomp', 'bonk', 'whoosh', 'pop', 'thud', 'fanfare', 'gulp', 'pour'];
+    public const SOUNDS = ['hiss', 'tick', 'bell', 'chomp', 'bonk', 'whoosh', 'pop', 'thud', 'fanfare', 'gulp', 'pour', 'burp'];
 
     /** The minigames a `minigame` interactable may start:
      * World/minigames/index.js (a Vitest test keeps them in step). */
@@ -584,7 +584,7 @@ final class GamesWorld
                 // the poop is stuck, and the Butt needs fixing.
                 self::onWall('right', $bathroom, self::minigame('butts-not-working', 300, 20, '🧰', ['size' => 70, 'model' => 'toolbox', 'titled' => false])),
                 // The urinal on the back wall beside the toilet, as in a
-                // real bathroom: Water in the Stomach.
+                // real bathroom: Drinks in the Stomach.
                 self::minigame('water-in-the-stomach', 515, 0, '🚽', ['size' => 170, 'model' => 'urinal', 'titled' => false, 'blocksMovement' => true]),
             ]),
             'house.bedroom' => self::room('house_bedroom', [

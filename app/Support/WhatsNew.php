@@ -14,6 +14,7 @@ class WhatsNew
      */
     public const ENTRIES = [
         ['date' => '2026-12-30', 'key' => 'whats_new.newest_holiday_books'],
+        ['date' => '2026-12-30', 'key' => 'whats_new.soda_pop'],
         ['date' => '2026-12-29', 'key' => 'whats_new.small_waves'],
         ['date' => '2026-12-28', 'key' => 'whats_new.join'],
         ['date' => '2026-12-28', 'key' => 'whats_new.waves'],
