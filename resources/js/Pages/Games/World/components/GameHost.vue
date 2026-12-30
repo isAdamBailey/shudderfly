@@ -163,7 +163,11 @@ const puffAt = (puff) => ({
                     >
                         {{ t("games.world.minigames.play_again") }}
                     </Button>
-                    <ShareToChatButton :game-slug="game.slug" :score="score" />
+                    <ShareToChatButton
+                        :game-slug="game.slug"
+                        :score="score"
+                        :label="t('games.world.minigames.share_score')"
+                    />
                     <button
                         type="button"
                         class="game-host-done rounded-md px-3 py-1 text-sm font-bold text-theme-book-title underline-offset-2 transition-opacity hover:underline hover:opacity-80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-theme-primary"

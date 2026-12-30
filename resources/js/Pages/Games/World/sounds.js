@@ -4,7 +4,7 @@ import { own } from "@/utils/object";
 import { playBell, playTick } from "./clockSounds.js";
 import { playBonk, playChomp } from "./foodSounds.js";
 import { playFanfare, playPop, playThud, playWhoosh } from "./sproutSounds.js";
-import { playGulp, playPour } from "./waterSounds.js";
+import { playBurp, playGulp, playPour } from "./waterSounds.js";
 
 /**
  * The world's named sounds (issue #130): what a cast member's `sounds` and a
@@ -23,6 +23,7 @@ const SOUNDS = {
     fanfare: playFanfare,
     gulp: playGulp,
     pour: playPour,
+    burp: playBurp,
 };
 
 export const SOUND_NAMES = Object.keys(SOUNDS);

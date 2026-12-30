@@ -12,7 +12,7 @@ vi.mock("@/Components/ShareToChatButton.vue", () => ({
     default: {
         name: "ShareToChatButton",
         template: '<div class="share-stub" />',
-        props: ["gameSlug", "score"],
+        props: ["gameSlug", "score", "label"],
     },
 }));
 
@@ -155,7 +155,11 @@ describe("MinigameCard", () => {
         await nextTick();
 
         const share = wrapper.getComponent({ name: "ShareToChatButton" });
-        expect(share.props()).toEqual({ gameSlug: "toot-catch", score: 7 });
+        expect(share.props()).toEqual({
+            gameSlug: "toot-catch",
+            score: 7,
+            label: "games.world.minigames.share_score",
+        });
     });
 
     it("closes on Escape and on its close button, even mid-game", async () => {

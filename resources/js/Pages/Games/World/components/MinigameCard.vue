@@ -183,6 +183,7 @@ const puffAt = (puff) => ({
                         v-if="phase === 'done'"
                         :game-slug="item.minigame"
                         :score="score"
+                        :label="t('games.world.minigames.share_score')"
                     />
                     <button
                         type="button"

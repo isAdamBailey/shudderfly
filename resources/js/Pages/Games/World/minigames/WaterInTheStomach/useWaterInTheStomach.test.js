@@ -5,9 +5,12 @@ import {
     FAST_BONUS,
     FAST_SECONDS,
     FILTER_AT,
+    FIZZ_SECONDS,
     FLOW_SECONDS,
     POUR_SECONDS,
     REACH,
+    REFLUX_SECONDS,
+    REFLUX_SWAY,
     ROUND_SECONDS,
     ROUTE,
     SWAY,
@@ -120,6 +123,50 @@ describe("useWaterInTheStomach", () => {
         expect(game.state.poured).toBe(0);
         expect(game.state.misses).toBeGreaterThan(0);
         expect(game.state.score).toBe(0);
+    });
+
+    it("brings soda pop back up from the tummy, with no pipes to fix", () => {
+        const game = useWaterInTheStomach();
+        const { state } = game;
+        for (let cup = 1; cup < CUPS; cup++)
+            expect(game.drink("soda")).toBe("gulp");
+        // No mixing drinks.
+        expect(game.drink("water")).toBeNull();
+        expect(game.drink("soda")).toBe("full");
+        expect(state.phase).toBe("fizz");
+        expect(game.turn(0)).toBeNull();
+        // The way to the tummy is open.
+        expect(fits(ROUTE[0], state.turns[0])).toBe(true);
+
+        run(game, FIZZ_SECONDS + 0.1);
+        expect(state.phase).toBe("reflux");
+        // It got as far as the tummy, and no pee is made of it.
+        expect(state.flow).toBeLessThanOrEqual(2);
+        expect(game.open()).toBeNull();
+
+        // Left alone, it sways out of the bowl and back.
+        expect(REFLUX_SWAY).toBeGreaterThan(REACH);
+        run(game, REFLUX_SECONDS);
+        expect(state.phase).toBe("done");
+        expect(state.flow).toBe(0);
+        expect(state.poured).toBeGreaterThan(0);
+        expect(state.misses).toBeGreaterThan(0);
+        expect(state.spilled).toBe("soda");
+        expect(state.score).toBe(state.poured);
+    });
+
+    it("gives no fast pipes bonus to soda pop after a fast water", () => {
+        const game = useWaterInTheStomach();
+        fixUp(game);
+        run(game, FLOW_SECONDS + 0.1);
+        game.open();
+        run(game, POUR_SECONDS + DONE_SECONDS + 0.1);
+        const before = game.state.score;
+        expect(game.state.kind).toBeNull();
+        for (let cup = 0; cup < CUPS; cup++) game.drink("soda");
+        run(game, FIZZ_SECONDS + REFLUX_SECONDS + 0.1);
+        expect(game.state.fast).toBe(false);
+        expect(game.state.score).toBe(before + game.state.poured);
     });
 
     it("steers the aim, and is thirsty again after a pour", () => {

@@ -192,4 +192,13 @@ describe("ShareToChatButton song kind", () => {
         expect(mockPost).not.toHaveBeenCalled();
         expect(wrapper.findComponent(UserTagList).exists()).toBe(false);
     });
+
+    it("says its label beside the icon, when given one", () => {
+        const wrapper = mount(ShareToChatButton, {
+            props: { gameSlug: "boom", score: 3, label: "Share my score" },
+        });
+        const button = wrapper.get("button");
+        expect(button.text()).toBe("Share my score");
+        expect(button.attributes("aria-label")).toBe("Share my score");
+    });
 });

@@ -8,7 +8,7 @@ vi.mock("@/Components/ShareToChatButton.vue", () => ({
     default: {
         name: "ShareToChatButton",
         template: '<div class="share-stub" />',
-        props: ["gameSlug", "score"],
+        props: ["gameSlug", "score", "label"],
     },
 }));
 
@@ -109,6 +109,7 @@ describe("GameHost", () => {
         expect(share.props()).toEqual({
             gameSlug: "cockroach",
             score: 40,
+            label: "games.world.minigames.share_score",
         });
     });
 
