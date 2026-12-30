@@ -112,9 +112,8 @@ const TAP_JOINS = ["w", "e"];
 /** How full ROUTE tile `index` is, 0..1, as the water runs down. */
 const fillOf = (index) => clamp(state.flow - index, 0, 1);
 const filled = (index) => fillOf(index) > 0;
-const SODA = "#92400e";
 const waterOf = (index) => {
-    if (isSoda.value) return SODA;
+    if (isSoda.value) return "#92400e";
     return index >= FILTER_AT ? "#facc15" : "#38bdf8";
 };
 // The water runs while it's on its way, and out to the tap as it pours.
@@ -229,6 +228,12 @@ watch(
     }
 );
 
+/** How full the mouth is, 0..1: of its drink, or of reflux. */
+const mouthFull = computed(() => {
+    if (state.phase === "reflux") return 1;
+    return state.phase === "drink" ? state.cups / CUPS : 0;
+});
+
 // --- Doing it ---------------------------------------------------------------------
 
 // The bottle tips over the mouth for TIP_MS on each drink (`tips` counts
@@ -242,11 +247,8 @@ const DRINK_LABELS = { water: "drink", soda: "drink_soda" };
 /** Whether `kind`'s bottle is out: both, until one is picked. */
 const offered = (kind) =>
     state.phase === "drink" && (state.kind ?? kind) === kind;
-/** `kind`'s tips: only the bottle picked tips, the other stays put. */
-const tipsOf = (kind) => (state.kind === kind ? tips.value : 0);
-/** How full `kind`'s bottle is: emptier with every drink. */
-const leftIn = (kind) =>
-    state.kind === kind ? 1 - (state.cups / CUPS) * 0.85 : 1;
+// How full the bottle is: emptier with every drink.
+const bottleLeft = computed(() => 1 - (state.cups / CUPS) * 0.85);
 
 function drink(kind) {
     const result = game.drink(kind);
@@ -447,13 +449,7 @@ onMounted(() => {
                     <span
                         class="wis-mouth-water"
                         :style="{
-                            height: `${
-                                state.phase === 'drink'
-                                    ? (state.cups / CUPS) * 100
-                                    : state.phase === 'reflux'
-                                    ? 100
-                                    : 0
-                            }%`,
+                            height: `${mouthFull * 100}%`,
                         }"
                     />
                 </span>
@@ -483,12 +479,11 @@ onMounted(() => {
                             @click="drink(kind)"
                         >
                             <svg
-                                :key="tipsOf(kind)"
+                                :key="tips"
                                 viewBox="0 0 30 64"
                                 class="wis-bottle"
                                 :class="{
-                                    'wis-bottle-tip':
-                                        tipping && state.kind === kind,
+                                    'wis-bottle-tip': tipping,
                                 }"
                                 aria-hidden="true"
                             >
@@ -505,7 +500,7 @@ onMounted(() => {
                                 />
                                 <rect
                                     x="0"
-                                    :y="62 - 44 * leftIn(kind)"
+                                    :y="62 - 44 * bottleLeft"
                                     width="30"
                                     height="64"
                                     :clip-path="`url(#wis-${kind}-inside)`"
@@ -558,9 +553,7 @@ onMounted(() => {
                                 />
                             </svg>
                             <span class="wis-cup-count" aria-hidden="true"
-                                >{{ state.kind === kind ? state.cups : 0 }}/{{
-                                    CUPS
-                                }}</span
+                                >{{ state.cups }}/{{ CUPS }}</span
                             >
                         </button>
                     </Transition>
@@ -1416,13 +1409,13 @@ onMounted(() => {
     background: radial-gradient(#fde68a, #b45309 60%, transparent 70%);
 }
 
-.wis-puddle.wis-puddle-soda {
-    fill: rgb(146 64 14 / 0.5);
-}
-
 .wis-puddle {
     fill: rgb(250 204 21 / 0.55);
     transition: rx 0.3s, ry 0.3s;
+}
+
+.wis-puddle-soda {
+    fill: rgb(146 64 14 / 0.5);
 }
 
 /* --- Buttons --- */

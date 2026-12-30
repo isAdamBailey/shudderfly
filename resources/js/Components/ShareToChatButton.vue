@@ -276,6 +276,9 @@ const shareAriaLabel = computed(() => {
     if (hasDailyShareLimit.value && hasSharedToday.value) {
         return t("already_shared_today");
     }
+    if (props.label) {
+        return props.label;
+    }
     if (props.kind === "song") {
         return t("song.share_aria");
     }
@@ -432,7 +435,7 @@ onUnmounted(() => {
                 class="h-10 flex items-center justify-center"
                 :class="label ? 'gap-2' : 'w-10'"
                 :title="shareIconTitle"
-                :aria-label="label || shareAriaLabel"
+                :aria-label="shareAriaLabel"
                 @click="handleTriggerClick"
             >
                 <i

@@ -7,9 +7,6 @@ export const ROUND_SECONDS = 90;
 /** Cups of a drink it takes to fill the mouth. */
 export const CUPS = 3;
 
-/** What the buddy can drink: water makes pee, soda pop makes reflux. */
-export const DRINKS = ["water", "soda"];
-
 /** The buddy's insides: a grid of tiles COLS across and ROWS down, and the
  * way the water goes through them, in order, from the mouth (in at the
  * top) to the bladder. Each names the sides it joins (n, e, s, w), the
@@ -59,11 +56,20 @@ export const SWAY = 0.15;
 export const SWAY_SECONDS = 2.2;
 export const AIM_SPEED = 0.9;
 
+/** What the buddy can drink, and the stream it makes: water pee, and soda
+ * pop reflux. The phase it runs in, for how long, and how far it sways. */
+const STREAMS = {
+    water: { phase: "pour", seconds: POUR_SECONDS, sway: SWAY },
+    soda: { phase: "reflux", seconds: REFLUX_SECONDS, sway: REFLUX_SWAY },
+};
+export const DRINKS = Object.keys(STREAMS);
+
 /** Whether a stream landing at `landing` goes in the urinal. */
 export const inBowl = (landing) => Math.abs(landing - TARGET) <= REACH;
 
 /** Whether `phase` has a stream landing: pee, or reflux. */
-export const isPouring = (phase) => phase === "pour" || phase === "reflux";
+export const isPouring = (phase) =>
+    Object.values(STREAMS).some((stream) => stream.phase === phase);
 
 /** Whether `phase` has something to aim: a stream, or one about to be. */
 export const isAiming = (phase) =>
@@ -148,7 +154,6 @@ export function useWaterInTheStomach({ random = Math.random } = {}) {
     let steering = 0;
     let pipesFor = 0;
     let pouring = 0;
-    let fizzing = 0;
     let dropIn = 0;
     let resting = 0;
 
@@ -177,7 +182,6 @@ export function useWaterInTheStomach({ random = Math.random } = {}) {
             // The fizz pushes the way down to the tummy open.
             for (let i = 0; i < SODA_TILES; i++) state.turns[i] = 0;
             state.fast = false;
-            fizzing = 0;
             state.phase = "fizz";
             return "full";
         }
@@ -222,8 +226,9 @@ export function useWaterInTheStomach({ random = Math.random } = {}) {
     }
 
     function swayed() {
-        const reach = state.kind === "soda" ? REFLUX_SWAY : SWAY;
-        const sway = reach * Math.sin((2 * Math.PI * clock) / SWAY_SECONDS);
+        const sway =
+            STREAMS[state.kind].sway *
+            Math.sin((2 * Math.PI * clock) / SWAY_SECONDS);
         return clamp(state.aim + sway, 0, 1);
     }
 
@@ -253,20 +258,23 @@ export function useWaterInTheStomach({ random = Math.random } = {}) {
             if (state.flow === ROUTE.length) state.phase = "full";
         }
         if (state.phase === "fizz") {
-            fizzing += dt;
-            state.flow = SODA_TILES * Math.min(1, fizzing / FIZZ_SECONDS);
-            if (fizzing >= FIZZ_SECONDS) startPouring("reflux");
+            state.flow = Math.min(
+                SODA_TILES,
+                state.flow + (SODA_TILES * dt) / FIZZ_SECONDS
+            );
+            if (state.flow === SODA_TILES) startPouring("reflux");
         }
         if (isAiming(state.phase)) {
             state.aim = clamp(state.aim + steering * AIM_SPEED * dt, 0, 1);
             state.landing = swayed();
         }
         if (isPouring(state.phase)) {
-            const reflux = state.phase === "reflux";
-            const lasts = reflux ? REFLUX_SECONDS : POUR_SECONDS;
+            const { seconds } = STREAMS[state.kind];
             pouring += dt;
-            state.pourLeft = Math.max(0, 1 - pouring / lasts);
-            if (reflux) state.flow = SODA_TILES * state.pourLeft;
+            state.pourLeft = Math.max(0, 1 - pouring / seconds);
+            if (state.phase === "reflux") {
+                state.flow = SODA_TILES * state.pourLeft;
+            }
             dropIn += dt;
             while (dropIn >= DROP_SECONDS) {
                 dropIn -= DROP_SECONDS;
@@ -278,10 +286,10 @@ export function useWaterInTheStomach({ random = Math.random } = {}) {
                     state.spilled = state.kind;
                 }
             }
-            if (pouring >= lasts) {
+            if (pouring >= seconds) {
                 if (state.fast) state.score += FAST_BONUS;
                 state.great =
-                    state.poured >= (lasts / DROP_SECONDS) * GREAT_SHARE;
+                    state.poured >= (seconds / DROP_SECONDS) * GREAT_SHARE;
                 state.phase = "done";
                 resting = DONE_SECONDS;
             }

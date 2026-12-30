@@ -18,7 +18,10 @@ export function useFocusTrap(panelRef) {
         nextTick(() => {
             // Don't steal focus if content mounted inside the panel (e.g. an
             // autofocused input) already claimed it during this same tick.
-            if (panelRef.value && !panelRef.value.contains(document.activeElement)) {
+            if (
+                panelRef.value &&
+                !panelRef.value.contains(document.activeElement)
+            ) {
                 panelRef.value.focus();
             }
         });
@@ -46,14 +49,23 @@ export function useFocusTrap(panelRef) {
 
         const first = elements[0];
         const last = elements[elements.length - 1];
-        const isOutside = !panelRef.value.contains(document.activeElement);
+        const active = document.activeElement;
+        const isOutside = !panelRef.value.contains(active);
+        // Focus can be on something Tab skips (tabindex="-1", such as the
+        // panel itself), before the first stop or after the last: Tab would
+        // leave the panel from there too.
+        const FOLLOWS = Node.DOCUMENT_POSITION_FOLLOWING;
+        const atStart =
+            active === first || active.compareDocumentPosition(first) & FOLLOWS;
+        const atEnd =
+            active === last || last.compareDocumentPosition(active) & FOLLOWS;
 
         if (e.shiftKey) {
-            if (document.activeElement === first || isOutside) {
+            if (atStart || isOutside) {
                 e.preventDefault();
                 last.focus();
             }
-        } else if (document.activeElement === last || isOutside) {
+        } else if (atEnd || isOutside) {
             e.preventDefault();
             first.focus();
         }
