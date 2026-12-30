@@ -610,6 +610,42 @@ class BooksTest extends TestCase
         $this->travelBack();
     }
 
+    public function test_month_and_themed_books_are_newest_first(): void
+    {
+        $this->actingAs(User::factory()->create());
+
+        DB::table('categories')->delete();
+
+        // Made out of order, so neither id order passes; the last two share a time.
+        foreach ([
+            'Middle' => '2024-02-01',
+            'Newest' => '2025-02-01',
+            'Oldest' => '2023-02-01',
+            'Oldest too' => '2023-02-01',
+        ] as $title => $date) {
+            Book::factory()->create([
+                'title' => $title,
+                'excerpt' => 'Pumpkin picking in March',
+                'created_at' => $date,
+            ]);
+        }
+
+        foreach (['month' => 3, 'themed' => 10] as $category => $month) {
+            $this->travelTo(now()->setDay(15)->setMonth($month));
+
+            $response = $this->get(route('books.category', ['categoryName' => $category]));
+
+            $response->assertOk();
+            $this->assertSame(
+                ['Newest', 'Middle', 'Oldest too', 'Oldest'],
+                array_column($response->json('books.data'), 'title'),
+                $category
+            );
+        }
+
+        $this->travelBack();
+    }
+
     public function test_month_category_page_shows_month_label()
     {
         $this->actingAs(User::factory()->create());

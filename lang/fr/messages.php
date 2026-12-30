@@ -1205,4 +1205,5 @@ return [
     'online.invite_aria' => 'Inviter :name ici : :place',
     'whats_new.join' => 'Vois depuis n\'importe quelle page qui joue dans le Monde des Jeux, et touche Rejoindre pour y aller tout de suite !',
     'whats_new.small_waves' => 'Quand quelqu\'un te fait coucou, le message est plus petit maintenant, dans un coin, pour ne pas te gêner.',
+    'whats_new.newest_holiday_books' => 'Sur la page des livres, les livres des fêtes et ceux du mois commencent maintenant par les plus récents !',
 ];

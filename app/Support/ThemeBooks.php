@@ -34,8 +34,11 @@ class ThemeBooks
             return new LengthAwarePaginator(collect([]), 0, $perPage, 1);
         }
 
-        // By id as well, so pages don't repeat or skip books.
-        return $query->with('coverImage')->orderBy('id')->paginate($perPage);
+        // Newest first, then by id, so pages don't repeat or skip books.
+        return $query->with('coverImage')
+            ->orderBy('created_at', 'desc')
+            ->orderBy('id', 'desc')
+            ->paginate($perPage);
     }
 
     /**
