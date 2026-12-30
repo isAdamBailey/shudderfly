@@ -36,7 +36,9 @@ class MonthBooks
         return Book::query()
             ->with('coverImage')
             ->whereIn('id', self::getBookIds())
-            ->orderBy('id')
+            // Newest first, then by id, so pages don't repeat or skip books.
+            ->orderBy('created_at', 'desc')
+            ->orderBy('id', 'desc')
             ->paginate($perPage);
     }
 

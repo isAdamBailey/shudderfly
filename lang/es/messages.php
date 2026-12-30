@@ -1210,4 +1210,5 @@ return [
     'whats_new.join' => '¡Mira desde cualquier página quién está jugando en el Mundo de Juegos, y toca Ir para llegar hasta allí!',
     'whats_new.small_waves' => 'Cuando alguien te saluda, el mensaje ahora es más pequeño y sale en una esquina, para no estorbarte.',
     'whats_new.soda_pop' => '¡Agua en la Panza tiene un nombre nuevo: Bebidas en la Panza! Amigo Pipí ahora se llama Amigo Panza, y también puede beber refresco. El agua hace pipí, pero el refresco hace reflujo. Y cuando termine un juego, toca Compartir mi puntuación para enseñársela a tus amigos.',
+    'whats_new.newest_holiday_books' => 'En la página de libros, los libros de las fiestas y los del mes ahora empiezan por los más nuevos.',
 ];

@@ -1210,4 +1210,5 @@ return [
     'whats_new.join' => 'Vois depuis n\'importe quelle page qui joue dans le Monde des Jeux, et touche Rejoindre pour y aller tout de suite !',
     'whats_new.small_waves' => 'Quand quelqu\'un te fait coucou, le message est plus petit maintenant, dans un coin, pour ne pas te gêner.',
     'whats_new.soda_pop' => 'De l\'Eau dans le Ventre a un nouveau nom : Des Boissons dans le Ventre ! Copain Pipi s\'appelle maintenant Copain Bidon, et il peut aussi boire du soda. L\'eau fait du pipi, mais le soda fait un reflux. Et quand un jeu est fini, touche Partager mon score pour le montrer à tes amis.',
+    'whats_new.newest_holiday_books' => 'Sur la page des livres, les livres des fêtes et ceux du mois commencent maintenant par les plus récents !',
 ];
