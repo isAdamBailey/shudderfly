@@ -13,6 +13,8 @@ class WhatsNew
      * @var array<int, array{date: string, key: string}>
      */
     public const ENTRIES = [
+        ['date' => '2027-01-01', 'key' => 'whats_new.sick_in_bed'],
+        ['date' => '2027-01-01', 'key' => 'whats_new.share_links'],
         ['date' => '2027-01-01', 'key' => 'whats_new.waved_back'],
         ['date' => '2026-12-30', 'key' => 'whats_new.newest_holiday_books'],
         ['date' => '2026-12-30', 'key' => 'whats_new.soda_pop'],
@@ -39,7 +41,7 @@ class WhatsNew
     {
         return array_map(fn (array $entry) => [
             'date' => $entry['date'],
-            'text' => __('messages.'.$entry['key']),
+            'text' => __('messages.'.$entry['key'], ['name' => config('app.child_name')]),
         ], self::ENTRIES);
     }
 }

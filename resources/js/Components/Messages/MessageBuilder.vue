@@ -253,7 +253,7 @@ const userSuggestions = ref([]);
 const selectedSuggestionIndex = ref(-1);
 const mentionQuery = ref("");
 const mentionStartPos = ref(-1);
-// Track user IDs for mentions: maps mention text (e.g., "@Colin Lowe") to user ID
+// Track user IDs for mentions: maps mention text (e.g., "@Jane Doe") to user ID
 const mentionUserIds = ref(new Map());
 const isAtMax = computed(() => {
     const len = Array.isArray(favorites.value) ? favorites.value.length : 0;

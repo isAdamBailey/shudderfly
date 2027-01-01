@@ -254,7 +254,7 @@ final class GamesWorld
 
     /** The minigames a `minigame` interactable may start:
      * World/minigames/index.js (a Vitest test keeps them in step). */
-    public const MINIGAMES = ['toot-catch', 'toot-slots', 'butts-not-working', 'water-in-the-stomach'];
+    public const MINIGAMES = ['toot-catch', 'toot-slots', 'butts-not-working', 'water-in-the-stomach', 'sick-in-bed'];
 
     /** Clock faces a hall clock may wear: three/clockFaces.js (a Vitest test
      * keeps them in step). */
@@ -267,7 +267,7 @@ final class GamesWorld
 
     /** Props modelled in 3D that an interactable's `model` may name:
      * three/models.js (a Vitest test keeps them in step). */
-    public const MODELS = ['radio', 'table-lamp', 'slot-machine', 'fridge', 'oven', 'microwave', 'washing-machine', 'grandfather-clock', 'armchair', 'spotlight', 'toilet', 'bathtub', 'toilet-roll', 'sound-altar', 'exhibit-entry', 'movie-podium', 'pegboard', 'garage-button', 'toolbox', 'urinal'];
+    public const MODELS = ['radio', 'table-lamp', 'slot-machine', 'fridge', 'oven', 'microwave', 'washing-machine', 'grandfather-clock', 'armchair', 'spotlight', 'toilet', 'bathtub', 'toilet-roll', 'sound-altar', 'exhibit-entry', 'movie-podium', 'pegboard', 'garage-button', 'toolbox', 'urinal', 'bed'];
 
     /** What a model that stands on the floor takes up, per unit of its
      * size: `w` across and `d` out from the wall, three/footprints.js's (a
@@ -290,6 +290,7 @@ final class GamesWorld
         'garage-button' => ['w' => 0.62, 'd' => 0.12],
         'toolbox' => ['w' => 1.5, 'd' => 0.75],
         'urinal' => ['w' => 0.42, 'd' => 0.36],
+        'bed' => ['w' => 1, 'd' => 1.5],
     ];
 
     /** Frames a wall picture or a room's photo can hang in (its
@@ -598,7 +599,9 @@ final class GamesWorld
             ], [
                 self::roomDoor('hall-door', 110, 'house.hall', 'bedroom-door', 'house_hall', exit: true),
                 self::tv('tv', 300, 230),
-                self::toy('bed', 640, 130, '🛏️', 'bed', ['size' => 110, 'move' => 'bounce', 'toot' => 'butt', 'line' => true]),
+                // Someone is poorly in the bed: feed them till they smile. There's
+                // no losing and no points, so it ends on words of its own.
+                self::minigame('sick-in-bed', 630, 0, '🛏️', ['size' => 150, 'model' => 'bed', 'titled' => false, 'blocksMovement' => true, 'score' => null]),
                 self::toy('nightlight', 820, 0, '🌙', 'nightlight', ['y' => 60, 'size' => 50, 'move' => 'wiggle', 'light' => 'nightlight']),
             ]),
 
@@ -1548,7 +1551,7 @@ final class GamesWorld
      * `emoji`, named by minigameKey() and explained by its `_line` as its
      * card opens. Titled like a game. Its `score` is the words its card
      * gives the score in (`_score`), their `:score` left for the card to
-     * fill in. `$does` adds to it, or changes its
+     * fill in, or null for one that ends on words of its own. `$does` adds to it, or changes its
      * size: `y` hangs it up the back wall (with `z` 0). */
     private static function minigame(string $minigame, int $x, int $z, string $emoji, array $does = []): array
     {
@@ -1564,10 +1567,19 @@ final class GamesWorld
             'emoji' => $emoji,
             'titled' => true,
             'label' => $key,
+            'labelArgs' => self::childArgs(),
             'line' => "{$key}_line",
+            'lineArgs' => self::childArgs(),
             'score' => "{$key}_score",
             ...$does,
         ];
+    }
+
+    /** Who the site is for, for a minigame's words that name them (`:name`).
+     * @return array{name: string} */
+    private static function childArgs(): array
+    {
+        return ['name' => config('app.child_name')];
     }
 
     /** Minigame `name`'s lang key (`minigames.toot_catch`). */
@@ -1579,7 +1591,19 @@ final class GamesWorld
     /** Minigame `name`'s translated name, as a shared score gives it. */
     public static function minigameName(string $minigame): string
     {
-        return __(self::minigameKey($minigame));
+        return __(self::minigameKey($minigame), self::childArgs());
+    }
+
+    /** What a shared score of minigame `name` says, calling the game `$game`
+     * (its link): its own `_shared` words, chosen by the score, where it has
+     * them (one that isn't about points), or null for the usual "I scored". */
+    public static function minigameShared(string $minigame, int $score, string $game): ?string
+    {
+        $key = self::minigameKey($minigame).'_shared';
+
+        return Lang::has($key)
+            ? trans_choice($key, $score, ['game' => $game, ...self::childArgs()])
+            : null;
     }
 
     /** Where the launcher of a game (`$kind` `game`, by slug) or a

@@ -376,13 +376,18 @@ import { router, usePage } from "@inertiajs/vue3";
 import axios from "axios";
 import { onMounted, onUnmounted, ref, watch } from "vue";
 
+// A shared score's game: its slug, then its name, which is kept. Older ones
+// have only the slug.
+const GAME_SHARE_MARKER = /\uE000m:[a-z0-9-]+\uE000([^\uE000]*)\uE000/g;
 const GAME_SHARE_SLUG_MARKER = /\uE000[gm]:[a-z0-9-]+\uE000/g;
 
 const stripGameShareSlugMarker = (text) => {
     if (text == null || text === "") {
         return "";
     }
-    return String(text).replace(GAME_SHARE_SLUG_MARKER, "");
+    return String(text)
+        .replace(GAME_SHARE_MARKER, "$1")
+        .replace(GAME_SHARE_SLUG_MARKER, "");
 };
 
 const notificationBodyText = (notification) => {
@@ -709,7 +714,11 @@ const speakNotification = (notification) => {
             ? reactionLabel(notification)
             : "";
 
-    speak([sender, context, ...notificationTextParts(notification)].filter(Boolean).join(". "));
+    speak(
+        [sender, context, ...notificationTextParts(notification)]
+            .filter(Boolean)
+            .join(". ")
+    );
 };
 
 const setupEchoListener = () => {

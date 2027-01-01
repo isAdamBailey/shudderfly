@@ -30,6 +30,16 @@ const props = defineProps({
     mouthOpen: { type: Boolean, default: null },
     /** Scales the mouth down as difficulty rises. */
     mouthScale: { type: Number, default: 1 },
+    /** How they feel, in the brows, eyes and mouth: "sick" (droopy, a
+     * frown), "tired" (droopy, a flat mouth), "happy" (a big smile), or null
+     * for the usual face. An open mouth (`mouthOpen`) shows over it. */
+    mood: {
+        type: String,
+        default: null,
+        validator: (m) => ["sick", "tired", "happy"].includes(m),
+    },
+    /** How green they look, 0..1. */
+    queasy: { type: Number, default: 0 },
     label: { type: String, default: null },
 });
 
@@ -47,15 +57,18 @@ defineExpose({ faceEl, mouthEl });
 <template>
     <div
         class="person"
-        :class="{
-            anticipating,
-            gulping,
-            vomiting,
-            // A new name restarts the heave, as the spew's key does.
-            'vomit-again': vomitCount % 2 === 0,
-            'mouth-controlled': mouthControlled,
-            'mouth-open': mouthControlled && mouthOpen,
-        }"
+        :class="[
+            mood && `mood-${mood}`,
+            {
+                anticipating,
+                gulping,
+                vomiting,
+                // A new name restarts the heave, as the spew's key does.
+                'vomit-again': vomitCount % 2 === 0,
+                'mouth-controlled': mouthControlled,
+                'mouth-open': mouthControlled && mouthOpen,
+            },
+        ]"
         :aria-label="resolvedLabel"
     >
         <div
@@ -65,6 +78,7 @@ defineExpose({ faceEl, mouthEl });
                 '--gaze-x': `${gazeX}px`,
                 '--gaze-y': `${gazeY}px`,
                 '--mouth-scale': mouthScale,
+                '--queasy': queasy,
             }"
         >
             <!-- First, so the green is on the skin, under the features. -->
@@ -386,7 +400,7 @@ defineExpose({ faceEl, mouthEl });
         rgba(140, 200, 90, 0.45) 60%,
         transparent 100%
     );
-    opacity: 0;
+    opacity: var(--queasy, 0);
     pointer-events: none;
     transition: opacity 0.2s ease;
 }
@@ -423,6 +437,57 @@ defineExpose({ faceEl, mouthEl });
 .person.vomiting .person-mouth {
     animation: none;
     transform: translate(-50%, -50%) scaleX(0.8) scaleY(1.5);
+}
+
+/* Moods: droopy lids and brows while poorly, and a mouth to match. */
+.person:is(.mood-sick, .mood-tired) .person-brow-left {
+    transform: rotate(-16deg);
+}
+
+.person:is(.mood-sick, .mood-tired) .person-brow-right {
+    transform: rotate(16deg);
+}
+
+.person.mood-sick .person-eye {
+    height: 9%;
+    top: 35%;
+}
+
+.person.mood-tired .person-eye {
+    height: 13%;
+    top: 33%;
+}
+
+.person:is(.mood-sick, .mood-tired):not(.mouth-controlled) .person-mouth {
+    animation: none;
+    top: 74%;
+    width: 30%;
+    height: 11%;
+    border: 4px solid #340f0f;
+    border-bottom: 0;
+    border-radius: 999px 999px 0 0;
+    background: none;
+}
+
+.person.mood-tired:not(.mouth-controlled) .person-mouth {
+    height: 0;
+    border-width: 4px 0 0;
+    border-radius: 999px;
+}
+
+.person:is(.mood-sick, .mood-tired):not(.mouth-controlled) .person-mouth > * {
+    display: none;
+}
+
+.person.mood-happy .person-mouth {
+    animation: none;
+    width: 60%;
+    height: 34%;
+}
+
+.person.mood-happy .person-cheek {
+    opacity: 1;
+    transform: scale(1.25);
 }
 
 .vomit-spew {

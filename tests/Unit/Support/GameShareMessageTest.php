@@ -16,6 +16,13 @@ class GameShareMessageTest extends TestCase
         );
     }
 
+    public function test_strip_slug_marker_keeps_a_shared_games_name(): void
+    {
+        $raw = 'I scored 9 in '.GameShareMessage::gameLink('toot-catch', 'Toot Catch').'! @Ann';
+        $this->assertSame('I scored 9 in Toot Catch! @Ann', GameShareMessage::stripSlugMarker($raw));
+        $this->assertSame('toot-catch', GameShareMessage::slugFromContent($raw));
+    }
+
     public function test_slug_from_content_returns_slug(): void
     {
         $raw = "x\u{E000}g:boom\u{E000}";

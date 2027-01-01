@@ -909,10 +909,14 @@ const formatDate = (dateString) => {
     return date.toLocaleDateString();
 };
 
-// A shared score's marker (GameController::shareScore): `m:` a minigame's or
+// An older shared score's marker, after its words: `m:` a minigame's or
 // a game's name. Older shares carry `g:` and a game's slug; both link to the
 // same launcher in the world.
 const GAME_SHARE_SLUG_MARKER = /\uE000([gm]):([a-z0-9-]+)\uE000/g;
+
+// The same with the game's name inside it, which is the link, so it works
+// whatever the words or language around it.
+const GAME_SHARE_MARKER = /\uE000m:([a-z0-9-]+)\uE000([^\uE000]*)\uE000/g;
 
 const LEGACY_GAME_DISPLAY_NAME_TO_SLUG = {
     "Cockroach Fight": "cockroach-fight",
@@ -931,7 +935,20 @@ const escapeHtml = (s) =>
         .replace(/>/g, "&gt;")
         .replace(/"/g, "&quot;");
 
-const applyGameScoreShareFormatting = (text) => {
+// Back into the world, in front of where the game is launched from (on the
+// road or in its room).
+const gameLink = (query, name) =>
+    `<a href="${route(
+        "games.index",
+        query
+    )}" class="${GAME_LINK_CLASS}">${escapeHtml(name)}</a>`;
+
+const applyGameShareFormatting = (text) =>
+    text.replace(GAME_SHARE_MARKER, (_, minigame, name) =>
+        gameLink({ minigame }, name)
+    );
+
+const applyLegacyGameShareFormatting = (text) => {
     let slugFromMarker = null;
     let kind = "g";
     const withoutMarker = text.replace(
@@ -955,13 +972,8 @@ const applyGameScoreShareFormatting = (text) => {
                 }
                 return full;
             }
-            // Back into the world, in front of where the game is launched
-            // from (on the road or in its room).
-            const href = route("games.index", {
-                [kind === "m" ? "minigame" : "game"]: slug,
-            });
-            const safe = escapeHtml(gameName);
-            return `I scored ${score} in <a href="${href}" class="${GAME_LINK_CLASS}">${safe}</a>!`;
+            const query = { [kind === "m" ? "minigame" : "game"]: slug };
+            return `I scored ${score} in ${gameLink(query, gameName)}!`;
         }
     );
 };
@@ -986,7 +998,7 @@ const formatMessage = (text, inviterId) => {
     if (!text) return "";
 
     let formatted = applyWorldInviteFormatting(
-        applyGameScoreShareFormatting(text),
+        applyLegacyGameShareFormatting(applyGameShareFormatting(text)),
         inviterId
     );
 
@@ -1085,9 +1097,10 @@ const formatMessage = (text, inviterId) => {
 const formatMentionsForSpeech = (text) => {
     if (!text) return "";
 
-    // A score's or an invite's marker isn't said; an invite's place is.
+    // A score's or an invite's marker isn't said; its game or place is.
     let formatted = text
         .replace(WORLD_INVITE_MARKER, "$2")
+        .replace(GAME_SHARE_MARKER, "$2")
         .replace(GAME_SHARE_SLUG_MARKER, "");
 
     if (props.users?.length) {

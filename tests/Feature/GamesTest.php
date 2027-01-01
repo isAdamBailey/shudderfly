@@ -174,7 +174,7 @@ class GamesTest extends TestCase
 
         $this->assertDatabaseHas('messages', [
             'user_id' => $user->id,
-            'message' => "I scored 42 in Brussels Sprout Chicken Pox!\u{E000}m:sprout-pox\u{E000}",
+            'message' => "I scored 42 in \u{E000}m:sprout-pox\u{E000}Brussels Sprout Chicken Pox\u{E000}!",
             'page_id' => null,
         ]);
 
@@ -293,7 +293,7 @@ class GamesTest extends TestCase
 
         $this->assertDatabaseHas('messages', [
             'user_id' => $user->id,
-            'message' => "I scored 9 in Toot Catch!\u{E000}m:toot-catch\u{E000}",
+            'message' => "I scored 9 in \u{E000}m:toot-catch\u{E000}Toot Catch\u{E000}!",
         ]);
         $this->assertSame(
             'I scored 9 in Toot Catch!',
@@ -303,6 +303,33 @@ class GamesTest extends TestCase
         $this->assertSame('notifications.play_game', $destination['label_key']);
         $this->assertSame('Toot Catch', $destination['label_params']['game']);
         $this->assertStringContainsString('minigame=toot-catch', $destination['url']);
+    }
+
+    public function test_sick_in_bed_is_shared_in_its_own_words(): void
+    {
+        Event::fake();
+
+        SiteSetting::updateOrCreate(
+            ['key' => 'messaging_enabled'],
+            ['value' => '1', 'type' => 'boolean', 'description' => 'x']
+        );
+
+        $this->actingAs(User::factory()->create());
+
+        config(['app.child_name' => 'Robin']);
+        foreach ([
+            1 => 'I made Robin smile in Robin Is Sick!',
+            0 => 'Robin is still feeling too sick in Robin Is Sick. Can you make him smile?',
+        ] as $score => $words) {
+            Message::query()->delete();
+            $this->post(route('games.share-score', 'sick-in-bed'), ['score' => $score])
+                ->assertRedirect()->assertSessionHas('success');
+
+            $message = Message::first();
+            $this->assertSame($words, GameShareMessage::stripSlugMarker($message->message));
+            $this->assertStringContainsString(GameShareMessage::gameLink('sick-in-bed', 'Robin Is Sick'), $message->message);
+            $this->assertStringContainsString('minigame=sick-in-bed', ChatDestination::for($message)['url']);
+        }
     }
 
     public function test_a_game_shared_from_the_world_links_back_to_its_launcher(): void
@@ -322,7 +349,7 @@ class GamesTest extends TestCase
 
         $this->assertDatabaseHas('messages', [
             'user_id' => $user->id,
-            'message' => "I scored 40 in Cockroach Fart!\u{E000}m:cockroach\u{E000}",
+            'message' => "I scored 40 in \u{E000}m:cockroach\u{E000}Cockroach Fart\u{E000}!",
         ]);
 
         foreach ([
@@ -338,7 +365,7 @@ class GamesTest extends TestCase
                 ->assertRedirect();
 
             $this->assertDatabaseHas('messages', [
-                'message' => "I scored 40 in {$name}!\u{E000}m:{$slug}\u{E000}",
+                'message' => "I scored 40 in \u{E000}m:{$slug}\u{E000}{$name}\u{E000}!",
             ]);
 
             $this->get(route('games.index', ['minigame' => $slug]))

@@ -166,6 +166,19 @@ describe("MinigameCard", () => {
         });
     });
 
+    it("ends on the minigame's own words when it gives some, and can still be shared", async () => {
+        await mountCard();
+        const kit = await play();
+        kit.finish({ score: 0, words: "Still too sick" });
+        await nextTick();
+
+        expect(wrapper.get(".minigame-score").text()).toBe("Still too sick");
+        expect(speakGameIntro).toHaveBeenLastCalledWith("Still too sick");
+        expect(
+            wrapper.getComponent({ name: "ShareToChatButton" }).props("score")
+        ).toBe(0);
+    });
+
     it("closes on Escape and on its close button, even mid-game", async () => {
         await mountCard();
         await wrapper.get('[role="dialog"]').trigger("keydown.esc");
