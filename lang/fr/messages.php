@@ -1228,4 +1228,8 @@ return [
     'games.world.minigames.sick_in_bed_shared' => '{0} :name se sent encore trop malade dans :game. Peux-tu le faire sourire ?|[1,*] J\'ai fait sourire :name dans :game !',
     'whats_new.sick_in_bed' => 'Il y a un nouveau jeu dans la chambre des Fesses ! :name est malade au lit. Donne-lui des médicaments et à boire jusqu\'à ce qu\'il sourie.',
     'whats_new.share_links' => 'Quand tu partages un jeu dans le chat, tu peux toucher son nom pour y jouer, dans toutes les langues.',
+    'games.world.billboard.title' => 'Joue à un jeu !',
+    'games.world.billboard.go' => ':game, lieu : :place',
+    'games.world.billboard.speak' => 'Écouter :game',
+    'whats_new.billboard' => 'Il y a un nouveau panneau dans la rue avec tous les jeux. Touche un jeu pour y aller tout de suite, ou touche le bouton parler pour savoir ce que c\'est.',
 ];

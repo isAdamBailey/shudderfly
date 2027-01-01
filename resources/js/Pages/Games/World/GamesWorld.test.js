@@ -1192,6 +1192,70 @@ describe("GamesWorld rooms", () => {
         expect(screenX(wrapper.get(".room-3d .butt"))).toBeLessThan(at);
     });
 
+    /** withHouse, with a billboard on the road listing its Sprout Pox. */
+    const withBillboard = () => ({
+        ...withHouse,
+        road: {
+            ...withHouse.road,
+            interactables: [
+                ...withHouse.road.interactables,
+                {
+                    id: "billboard",
+                    type: "billboard",
+                    x: 1150,
+                    side: "far",
+                    emoji: "🎮",
+                    label: "Play a game!",
+                    facade: "billboard",
+                    games: [
+                        {
+                            scene: "house.hall",
+                            spot: withHouse["house.hall"].interactables.find(
+                                (thing) => thing.type === "game"
+                            ).id,
+                            name: "Sprout Pox",
+                            line: "Pop them!",
+                            place: "the Hall",
+                            emoji: "🥬",
+                        },
+                    ],
+                },
+            ],
+        },
+    });
+
+    it("goes from the billboard straight to a game, its card open", async () => {
+        wrapper = await mountWorld(withBillboard());
+        await wrapper.get('[data-slug="billboard"]').trigger("click");
+        await nextTick();
+        await wrapper.get(".billboard-go").trigger("click");
+        await showing(wrapper, ".world-card");
+
+        expect(wrapper.find(".room-3d").exists()).toBe(true);
+        expect(wrapper.get('[role="dialog"]').text()).toContain("Sprout Pox");
+
+        // Closing it leaves you at the game, its button in focus.
+        await wrapper.get(".world-card-cancel").trigger("click");
+        await flushPromises();
+        expect(wrapper.find('[role="dialog"]').exists()).toBe(false);
+        expect(document.activeElement).toBe(
+            roomButton(wrapper, "Sprout Pox").element
+        );
+    });
+
+    it("opens a game from the billboard where it is without WebGL", async () => {
+        fake.webgl = false;
+        wrapper = await mountWorld(withBillboard());
+        // Last on the road.
+        await wrapper.findAll(".landmark").at(-1).trigger("click");
+        await nextTick();
+        await wrapper.get(".billboard-go").trigger("click");
+        await flushPromises();
+
+        expect(wrapper.find(".road-scene").exists()).toBe(true);
+        expect(wrapper.get(".world-card").text()).toContain("Sprout Pox");
+    });
+
     it("plays a minigame over the room, its keys its own, and goes back to the room", async () => {
         const hall = withHouse["house.hall"];
         wrapper = await mountWorld({

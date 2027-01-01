@@ -1228,4 +1228,8 @@ return [
     'games.world.minigames.sick_in_bed_shared' => '{0} :name todavía se siente muy enfermo en :game. ¿Puedes hacerlo sonreír?|[1,*] ¡Hice sonreír a :name en :game!',
     'whats_new.sick_in_bed' => '¡Hay un juego nuevo en el dormitorio del Trasero! :name está enfermo en la cama. Dale medicina y bebidas hasta que sonría.',
     'whats_new.share_links' => 'Cuando compartes un juego en el chat, puedes tocar su nombre para jugar, en todos los idiomas.',
+    'games.world.billboard.title' => '¡Juega a algo!',
+    'games.world.billboard.go' => ':game, en :place',
+    'games.world.billboard.speak' => 'Escuchar sobre :game',
+    'whats_new.billboard' => 'Hay un cartel nuevo en la calle con todos los juegos. Toca un juego para ir directo a él, o toca el botón de hablar para escuchar de qué trata.',
 ];

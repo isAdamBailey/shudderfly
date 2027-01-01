@@ -211,6 +211,11 @@ final class GamesWorld
      * leave it room on the tallest stage. */
     public const GARAGE_ON_ROAD = 740;
 
+    /** Where the billboard of games stands on the road: with room between
+     * the Garage and the Library on the tallest stage (a Vitest test checks
+     * it). */
+    public const BILLBOARD_ON_ROAD = 1150;
+
     /** Where a spotlight (three/spotlight.js) hangs from the curtain's
      * valance: `y` its foot, `size` tall, `z` just out in front of the
      * curtain, and the stage floor it shines at, `aim` out from the back
@@ -243,10 +248,10 @@ final class GamesWorld
      * ROOM_DOORS (a Vitest test keeps them in step). */
     public const ROOM_DOORS = ['outside', 'bedroom', 'bathroom', 'kitchen', 'garage', 'music'];
 
-    /** Named building shapes a road door's `facade` may give, instead of the
-     * street's plain gabled house: streetGeometry.js FACADES (a Vitest test
-     * keeps them in step). */
-    public const FACADES = ['beans', 'butt', 'gothic', 'haunted'];
+    /** Named building shapes a road door's (or the billboard's) `facade` may
+     * give, instead of the street's plain gabled house: streetGeometry.js
+     * FACADES (a Vitest test keeps them in step). */
+    public const FACADES = ['beans', 'billboard', 'butt', 'gothic', 'haunted'];
 
     /** Named sounds a toy's `sound` may use: sounds.js (a Vitest test keeps
      * them in step). */
@@ -410,14 +415,27 @@ final class GamesWorld
                         'attachedTo' => 'house',
                         'line' => 'messages.games.world.garage.shut_outside',
                     ],
-                    self::roadDoor('library', 1200, 'far', '📚', 'library', 'library.hall', facade: 'gothic'),
+                    self::roadDoor('library', 1700, 'far', '📚', 'library', 'library.hall', facade: 'gothic'),
                     // A giant can of magic beans, because that's how Guster
                     // was born: pixie dust swirling round it, and Guster
                     // himself the sign over his green door.
-                    self::roadDoor('guster-house', 1800, 'far', null, 'guster_house', 'guster-house.hall', cast: 'guster', door: 'guster', facade: 'beans'),
+                    self::roadDoor('guster-house', 2300, 'far', null, 'guster_house', 'guster-house.hall', cast: 'guster', door: 'guster', facade: 'beans'),
                     // A big scary house, its clock tower the hall's
                     // grandfather clock, the sign over its door.
-                    self::roadDoor('cockroach-house', 2400, 'far', '🪳', 'cockroach_house', 'cockroach-house.hall', facade: 'haunted'),
+                    self::roadDoor('cockroach-house', 2900, 'far', '🪳', 'cockroach_house', 'cockroach-house.hall', facade: 'haunted'),
+                    // Every game in the world, listed on a billboard
+                    // between the Garage and the Library: scenes() fills
+                    // in its `games` (gameList()), so nothing to keep up
+                    // here. Each leads straight to its game.
+                    [
+                        'id' => 'billboard',
+                        'type' => 'billboard',
+                        'x' => self::BILLBOARD_ON_ROAD,
+                        'side' => 'far',
+                        'emoji' => '🎮',
+                        'label' => 'messages.games.world.billboard.title',
+                        'facade' => 'billboard',
+                    ],
                 ],
             ],
 
@@ -1639,6 +1657,13 @@ final class GamesWorld
             return null;
         }
 
+        return self::placeSaid($scene);
+    }
+
+    /** A scene as it's named mid-sentence: its `where` line, or its label
+     * where it has none. */
+    private static function placeSaid(array $scene): string
+    {
         return self::said($scene) ?? self::translate($scene)['label'];
     }
 
@@ -1688,9 +1713,9 @@ final class GamesWorld
     {
         $games = GameController::games();
         $definitions = self::definitions();
-        // A TV's channels and a radio's songs: each asked for once, and only
-        // if a scene has one.
-        $tuned = [];
+        // The billboard's games, and a TV's channels and a radio's songs:
+        // each of those asked for once, and only if a scene has one.
+        $tuned = ['gameList' => self::gameList($definitions, $games)];
         $tune = function (string $what) use (&$tuned) {
             return $tuned[$what] ??= self::$what();
         };
@@ -1739,6 +1764,10 @@ final class GamesWorld
             return [...self::translate($item), 'songs' => $tune('songs')];
         }
 
+        if ($item['type'] === 'billboard') {
+            return [...self::translate($item), 'games' => $tune('gameList')];
+        }
+
         if (($item['image']['from'] ?? null) === 'collage') {
             unset($item['image']['from']);
             $item['image'] = [...$item['image'], ...$tune('collage')];
@@ -1770,6 +1799,37 @@ final class GamesWorld
         }
 
         return self::translate($item);
+    }
+
+    /** Every game and minigame standing in the world, in the order they're
+     * placed, as the billboard lists them: where each is (its `scene`, and
+     * its id there, `spot`), its `name`, what it's about (`line`, as its
+     * own card says it), its `place` in words, and its icon (`emoji`,
+     * `figure` or `cast`). Read from `$definitions`, so placing a game is
+     * all it takes to list it.
+     *
+     * @return list<array<string, string>> */
+    private static function gameList(array $definitions, array $games): array
+    {
+        $list = [];
+        foreach ($definitions as $sceneId => $scene) {
+            foreach ($scene['interactables'] as $item) {
+                if (! in_array($item['type'], ['game', 'minigame'], true)) {
+                    continue;
+                }
+                $from = $item['type'] === 'game' ? $games[$item['game']] : self::translate($item);
+                $list[] = [
+                    'scene' => $sceneId,
+                    'spot' => $item['id'],
+                    'name' => $from['name'] ?? $from['label'],
+                    'line' => $from['description'] ?? $from['line'],
+                    'place' => self::placeSaid($scene),
+                    ...array_intersect_key($from, array_flip(['emoji', 'figure', 'cast'])),
+                ];
+            }
+        }
+
+        return $list;
     }
 
     /** A few of the family's uploaded videos, picked at random once a day,

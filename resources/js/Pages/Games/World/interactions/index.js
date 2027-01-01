@@ -1,4 +1,5 @@
 import { own } from "@/utils/object";
+import billboard from "./billboard.js";
 import book from "./book.js";
 import curtain from "./curtain.js";
 import door from "./door.js";
@@ -29,6 +30,7 @@ import tv from "./tv.js";
  * `instrumentCtx`): nothing it says or opens.
  */
 const interactions = {
+    billboard,
     book,
     curtain,
     door,

@@ -20,6 +20,7 @@ import { screenToGround, worldToScreen } from "../composables/projection.js";
 import { useRoad } from "../composables/useRoad.js";
 import { worldNight, worldTheme } from "../three/themes.js";
 import { createRoadScene } from "./RoadScene.js";
+import { SIGN_FONT } from "./streetGeometry.js";
 import { landmarkBoxes, roadCamera, roadLayout } from "./roadLayout.js";
 import { savedGarageDoor } from "../composables/garageDoorState.js";
 import { useGarageStyles } from "../composables/useGarageStyles.js";
@@ -172,6 +173,17 @@ function onFrame(dt) {
     );
 }
 
+/** What the billboard says: its title and the name of every game on it. */
+function boardWords() {
+    const board = props.scene.interactables.find(
+        (item) => item.type === "billboard"
+    );
+    return {
+        title: board?.label,
+        games: board?.games?.map((game) => game.name),
+    };
+}
+
 onMounted(() => {
     const { renderer } = props.stage;
     graph = createRoadScene(renderer.three, renderer.kit, {
@@ -180,7 +192,7 @@ onMounted(() => {
         night: dark.value,
         landmarks: landmarks.value,
         idlers: idlers.value,
-        words: { beans: t("games.world.magic_beans") },
+        words: { beans: t("games.world.magic_beans"), board: boardWords() },
         // The Garage's door, as it was left inside (only opened there).
         garage: {
             style: useGarageStyles().door.value,
@@ -194,6 +206,19 @@ onMounted(() => {
     }
     buttCast.value = graph.butt;
     if (layout.value) graph.layout(layout.value, world.worldWidth.value);
+    // The billboard's lettering is a web font, which a canvas doesn't wait
+    // for.
+    const lettering = `40px ${SIGN_FONT}`;
+    const fonts = document.fonts;
+    if (fonts && !fonts.check(lettering))
+        fonts
+            .load(lettering)
+            .then((faces) => {
+                if (!faces.length || !graph) return;
+                graph.repaintLabels();
+                renderer.invalidate();
+            })
+            .catch(() => {});
     renderer.show(graph.scene, graph.camera);
     stopFrames = renderer.onFrame(onFrame);
 });

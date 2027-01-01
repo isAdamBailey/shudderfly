@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { worldToScreen } from "../composables/projection.js";
-import { serverRoadX } from "../testing/serverList.js";
+import { serverNumber, serverRoadX } from "../testing/serverList.js";
 import {
     buildingBox,
     FACADE_SIZES,
@@ -175,6 +175,12 @@ describe("the Butt's Garage on the road", () => {
             side: "far",
             facade: "gothic",
         },
+        {
+            id: "billboard",
+            x: serverNumber("BILLBOARD_ON_ROAD"),
+            side: "far",
+            facade: "billboard",
+        },
     ];
 
     it("joins its wing onto the house's side, however wide that's drawn", () => {
@@ -203,6 +209,19 @@ describe("the Butt's Garage on the road", () => {
             const [, garage, library] = landmarkBoxes(L, road);
             expect(garage.x + garage.width / 2).toBeLessThan(
                 library.x - library.width / 2 - 50
+            );
+        }
+    });
+
+    it("leaves room for the billboard between it and the Library", () => {
+        for (const stage of stages) {
+            const L = roadLayout(stage);
+            const [, garage, library, board] = landmarkBoxes(L, road);
+            expect(board.x - board.width / 2).toBeGreaterThan(
+                garage.x + garage.width / 2 + 40
+            );
+            expect(board.x + board.width / 2).toBeLessThan(
+                library.x - library.width / 2 - 40
             );
         }
     });

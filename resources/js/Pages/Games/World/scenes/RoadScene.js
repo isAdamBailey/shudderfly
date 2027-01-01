@@ -18,6 +18,7 @@ import {
     screenSize,
 } from "./roadLayout.js";
 import { seeThrough } from "@/Components/Games/Cast/three/seeThrough.js";
+import { chaseLights } from "./chaseLights.js";
 import { createOtherPuppets } from "../three/otherPuppets.js";
 import { pixieDust } from "./pixieDust.js";
 import { roadScenery } from "./roadScenery.js";
@@ -93,6 +94,8 @@ const NIGHTFALL = 0.3;
 // The eaves' bulbs are unlit colour, held back a little by day so they glow
 // against the dark at night.
 const BULB_GLOW = { day: 0.55, night: 1 };
+// How brightly a `lit` label (the billboard's ad) shows by its own lamps.
+const AD_GLOW = { day: 0.15, night: 0.8 };
 // Falling snow: a near layer of big flakes in front of the street and a far
 // one of small flakes behind its front, each `count` flakes between
 // `depth` (world units per px there) falling `fall` screens a second, `size`
@@ -201,6 +204,8 @@ export function createRoadScene(
     });
     // Christmas lights along the eaves (the look's `bulbs`).
     const bulb = new THREE.MeshBasicMaterial({ vertexColors: true });
+    // The street's labels lit by lamps of their own, remade with it.
+    let litLabels = [];
     bulb.color.setScalar(BULB_GLOW.day);
 
     // --- Ridge -------------------------------------------------------------
@@ -321,6 +326,7 @@ export function createRoadScene(
         );
         blend(tint, theme.ridgeTint, nightTheme.ridgeTint, n);
         bulb.color.setScalar(lerp(BULB_GLOW.day, BULB_GLOW.night, n));
+        for (const material of litLabels) lightAd(material, n);
         for (const layer of snow) {
             blend(layer.points.material.color, "#ffffff", SNOW_NIGHT, n);
         }
@@ -384,6 +390,11 @@ export function createRoadScene(
         camera.add(points);
         return { spec, flakes, points };
     });
+
+    /** A lit label `n` of the way to night. */
+    function lightAd(material, n) {
+        material.emissiveIntensity = lerp(AD_GLOW.day, AD_GLOW.night, n);
+    }
 
     if (night) showNight(night);
 
@@ -475,6 +486,8 @@ export function createRoadScene(
     let duckRadius = 0; // px either side of a manhole, for this stage
     // The pixie dust round any front that has some (Guster's can).
     let dusts = [];
+    // Show bulbs running round a sign (the billboard's).
+    let chases = [];
 
     function mesh(geometry, material, shadows = true) {
         const m = new THREE.Mesh(geometry, material);
@@ -500,6 +513,8 @@ export function createRoadScene(
         nearThings = [];
         cockroaches = [];
         dusts = [];
+        litLabels = [];
+        chases = [];
 
         const { w, z, sizes } = L;
         const from = -w * 2;
@@ -725,13 +740,20 @@ export function createRoadScene(
     }
 
     /** Empty { body, windows, bulbs } part lists, to collect a street's
-     * (or one near-side thing's) parts by the material they go on, and its
+     * (or one near-side thing's) parts by the material they go on, its
+     * `chasers`: show bulbs in the order they light (chaseLights.js), and its
      * `labels`: painted pictures (Guster's can), each its own mesh. */
-    const noParts = () => ({ body: [], windows: [], bulbs: [], labels: [] });
+    const noParts = () => ({
+        body: [],
+        windows: [],
+        bulbs: [],
+        chasers: [],
+        labels: [],
+    });
 
     /** Adds `thing`'s part lists (any it has), placed `at`, to `parts`. */
     function addParts(parts, thing, at) {
-        for (const name of ["body", "windows", "bulbs"]) {
+        for (const name of ["body", "windows", "bulbs", "chasers"]) {
             parts[name].push(...place(thing[name] ?? [], at));
         }
         for (const label of thing.labels ?? []) {
@@ -749,6 +771,12 @@ export function createRoadScene(
         if (glassGeometry) meshes.push(mesh(glassGeometry, glass, false));
         const bulbGeometry = mergeParts(THREE, parts.bulbs);
         if (bulbGeometry) meshes.push(mesh(bulbGeometry, bulb, false));
+        if (parts.chasers.length) {
+            const lights = chaseLights(THREE, parts.chasers);
+            lights.set(reduced ? null : driftTime);
+            chases.push(lights);
+            meshes.push(lights.mesh);
+        }
         for (const label of parts.labels) {
             const map = canvasTexture(THREE, label.width, label.height, (ctx) =>
                 label.draw(ctx, words)
@@ -758,8 +786,20 @@ export function createRoadScene(
                 map,
                 roughness: 0.6,
             });
+            if (label.lit) {
+                material.emissive.set("#ffffff");
+                material.emissiveMap = map;
+                litLabels.push(material);
+                lightAd(material, night);
+            }
             const painted = mesh(label.geometry, material);
             painted.name = "facade-label";
+            painted.userData.repaint = () => {
+                const ctx = map.image.getContext("2d");
+                if (!ctx) return;
+                label.draw(ctx, words);
+                map.needsUpdate = true;
+            };
             meshes.push(painted);
         }
         return meshes;
@@ -949,6 +989,7 @@ export function createRoadScene(
             reduced = view.reduced;
             for (const puppet of puppets) puppet.setReducedMotion(reduced);
             otherPuppets.setReducedMotion(reduced);
+            if (reduced) for (const lights of chases) lights.set(null);
             changed = true;
         }
 
@@ -1001,6 +1042,7 @@ export function createRoadScene(
             placeDrifters();
             placeSnow();
             for (const dust of dusts) dust.place(driftTime);
+            for (const lights of chases) lights.set(driftTime);
             changed = true;
         }
         placeRoadToot(view.camera);
@@ -1173,6 +1215,10 @@ export function createRoadScene(
         /** Plays one-shot `move` on someone else's butt. */
         playOther(id, move) {
             otherPuppets.play(id, move);
+        },
+        /** Paints the street's labels again, once their lettering loads. */
+        repaintLabels() {
+            street.traverse((object) => object.userData.repaint?.());
         },
         /** The puppet drawing a landmark, e.g. to play its greet. */
         landmarkPuppet(slug) {

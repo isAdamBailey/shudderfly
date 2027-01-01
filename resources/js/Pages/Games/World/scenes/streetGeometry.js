@@ -2040,6 +2040,247 @@ function garageDoorOutside(THREE, door, style, open) {
     return parts;
 }
 
+// The billboard of games, as shares of its box's height (`legs`, `frame`,
+// `sign`, `lamp`, `bulb`) or width (`legAt`, `deep`), how far it's turned
+// (radians), so its side shows, and its colours, the same all year.
+export const GAME_BOARD = {
+    legs: 0.27, // to the foot of the board, over the Butt's head
+    legAt: 0.32, // either side of the middle
+    deep: 0.09,
+    frame: 0.055,
+    sign: 0.2, // the emoji on top
+    lamp: 0.05,
+    bulb: 0.024,
+    turn: 0.16,
+    case: "#9d174d",
+    gold: "#f5b301",
+    post: "#57534e",
+    glow: "#fff1b8",
+    // The ad on it: the sunburst, the title and its shadow, the panel and
+    // what's written on it.
+    rays: ["#ff8a1f", "#ffc42e"],
+    title: "#fffbe6",
+    outline: "#7a0f3a",
+    block: "#c2185b",
+    panel: "#fffaf0",
+    inks: ["#be185d", "#1d4ed8", "#047857", "#7e22ce"],
+    star: "#f59e0b",
+};
+
+/** The lettering a street sign is painted in: the site's heading font. */
+export const SIGN_FONT = '"Spicy Rice"';
+
+/** `text` as block letters standing off the sign: a stack of `block`
+ * colour down and to the right, then an outline, then the letters. */
+function blockLetters(ctx, text, x, y, size) {
+    const B = GAME_BOARD;
+    const steps = Math.max(3, Math.round(size * 0.13));
+    ctx.lineJoin = "round";
+    ctx.lineWidth = size * 0.14;
+    ctx.strokeStyle = B.outline;
+    ctx.fillStyle = B.block;
+    ctx.strokeText(text, x + steps, y + steps);
+    for (let i = steps; i > 0; i -= 1) ctx.fillText(text, x + i, y + i);
+    ctx.strokeText(text, x, y);
+    ctx.fillStyle = B.title;
+    ctx.fillText(text, x, y);
+}
+
+/** Paints the billboard as an advertisement: `title` in block letters over
+ * a sunburst, and under it, on a panel, the name of every one of `games` in
+ * two columns, as big as fits, a star before each. */
+function paintGameBoard(ctx, w, h, { title = "", games = [] } = {}) {
+    const B = GAME_BOARD;
+    const font = (size) =>
+        `400 ${size}px ${SIGN_FONT}, "Arial Black", Impact, sans-serif`;
+    /** The biggest size up to `size` at which every one of `texts` fits. */
+    const fit = (texts, size, room) => {
+        ctx.font = font(size);
+        const widest = Math.max(
+            1,
+            ...texts.map((text) => ctx.measureText(text).width)
+        );
+        return Math.min(size, (size * room) / widest);
+    };
+    const head = h * 0.34;
+
+    // The sunburst, from behind the title.
+    const rays = 28;
+    ctx.fillStyle = B.rays[0];
+    ctx.fillRect(0, 0, w, h);
+    ctx.fillStyle = B.rays[1];
+    for (let i = 0; i < rays; i += 2) {
+        const at = (k) => (k * Math.PI * 2) / rays;
+        ctx.beginPath();
+        ctx.moveTo(w / 2, head * 0.55);
+        ctx.lineTo(
+            w / 2 + Math.cos(at(i)) * w,
+            head * 0.55 + Math.sin(at(i)) * w
+        );
+        ctx.lineTo(
+            w / 2 + Math.cos(at(i + 1)) * w,
+            head * 0.55 + Math.sin(at(i + 1)) * w
+        );
+        ctx.closePath();
+        ctx.fill();
+    }
+
+    ctx.textBaseline = "middle";
+    ctx.textAlign = "center";
+    const size = fit([title], head * 0.74, w * 0.84);
+    ctx.font = font(size);
+    blockLetters(ctx, title, w / 2, head * 0.5, size);
+
+    // The panel, its shadow on the sunburst.
+    const edge = w * 0.03;
+    const panel = { w: w - edge * 2, h: h - head - edge };
+    ctx.fillStyle = B.outline;
+    ctx.fillRect(edge + 8, head + 8, panel.w, panel.h);
+    ctx.fillStyle = B.panel;
+    ctx.fillRect(edge, head, panel.w, panel.h);
+
+    const rows = Math.max(1, Math.ceil(games.length / 2));
+    const pad = w * 0.02;
+    const column = (panel.w - pad * 3) / 2;
+    const row = (panel.h - pad) / rows;
+    const star = row * 0.3;
+    ctx.textAlign = "left";
+    ctx.font = font(fit(games, row * 0.8, column - star * 2.6));
+    games.forEach((name, i) => {
+        const x = edge + pad + (i % 2) * (column + pad);
+        const y = head + pad / 2 + (Math.floor(i / 2) + 0.5) * row;
+        ctx.fillStyle = B.star;
+        glint(ctx, x + star, y, star);
+        ctx.fillStyle = B.inks[i % B.inks.length];
+        ctx.fillText(name, x + star * 2.6, y);
+    });
+}
+
+/**
+ * The billboard listing every game in the world: a deep case on two posts,
+ * high enough for the Butt to stand under and turned a little so its side
+ * shows, a gold frame standing proud of the ad with show bulbs all round
+ * it (`chasers`, which light up in a line: chaseLights.js), three
+ * floodlights out on arms over the top, and its landmark's emoji above. The
+ * ad comes back as `labels` (`lit`: the floodlights light it at night),
+ * painted from `words.board` ({ title, games }). Built in the same space as
+ * building(), its ad about z = 0.
+ */
+function gameBoard(THREE, { width, height, look }) {
+    const B = GAME_BOARD;
+    const foot = height * B.legs;
+    const tall = height - foot;
+    const middle = foot + tall / 2;
+    const deep = width * B.deep;
+    const frame = height * B.frame;
+    const proud = frame * 0.7;
+    const post = width * 0.05;
+    const lamp = height * B.lamp;
+    const bulbSize = height * B.bulb;
+
+    const body = [
+        box(THREE, B.case, [width, tall, deep], [0, middle, -deep / 2 - 0.5]),
+    ];
+    const windows = [];
+    for (const side of [-1, 1]) {
+        body.push(
+            box(
+                THREE,
+                B.gold,
+                [width, frame, proud],
+                [0, middle + (side * (tall - frame)) / 2, proud / 2]
+            ),
+            box(
+                THREE,
+                B.gold,
+                [frame, tall, proud],
+                [(side * (width - frame)) / 2, middle, proud / 2]
+            ),
+            box(
+                THREE,
+                B.post,
+                [post, foot, post],
+                [side * width * B.legAt, foot / 2, -deep / 2]
+            )
+        );
+    }
+    // Show bulbs round the frame, in order clockwise from its top left.
+    const across = width - frame;
+    const up = tall - frame;
+    const cols = 16;
+    const rows = Math.max(2, Math.round((cols * up) / across));
+    const spots = [];
+    for (let i = 0; i < cols; i += 1) spots.push([i / cols, 1]);
+    for (let i = 0; i < rows; i += 1) spots.push([1, 1 - i / rows]);
+    for (let i = 0; i < cols; i += 1) spots.push([1 - i / cols, 0]);
+    for (let i = 0; i < rows; i += 1) spots.push([0, i / rows]);
+    const chasers = spots.map(([x, y]) =>
+        paint(
+            THREE,
+            new THREE.OctahedronGeometry(bulbSize, 1).translate(
+                (x - 0.5) * across,
+                foot + frame / 2 + y * up,
+                proud
+            ),
+            B.glow
+        )
+    );
+    // The floodlights, each out on its arm.
+    for (const x of [-0.34, 0, 0.34]) {
+        body.push(
+            box(
+                THREE,
+                B.post,
+                [lamp * 0.3, lamp * 0.3, lamp * 3],
+                [x * width, height + lamp * 0.5, lamp * 1.2]
+            ),
+            box(
+                THREE,
+                B.post,
+                [width * 0.12, lamp * 0.5, lamp],
+                [x * width, height + lamp * 0.5, lamp * 2.7]
+            )
+        );
+        windows.push(
+            box(
+                THREE,
+                B.glow,
+                [width * 0.11, lamp * 0.35, lamp * 0.8],
+                [x * width, height + lamp * 0.1, lamp * 2.7]
+            )
+        );
+    }
+
+    const face = { w: width - frame * 2, h: tall - frame * 2 };
+    const w = 1024;
+    const h = Math.round((w * face.h) / face.w);
+    const ad = new THREE.PlaneGeometry(face.w, face.h).translate(
+        0,
+        middle,
+        0.5
+    );
+    const bulbs = eaveBulbs(THREE, look, width, foot + 3);
+    for (const part of [...body, ...windows, ...bulbs, ...chasers, ad]) {
+        part.rotateY(B.turn);
+    }
+    return {
+        body,
+        windows,
+        bulbs,
+        chasers,
+        labels: [
+            {
+                geometry: ad,
+                width: w,
+                height: h,
+                lit: true,
+                draw: (ctx, words = {}) =>
+                    paintGameBoard(ctx, w, h, words.board),
+            },
+        ],
+    };
+}
+
 /** Building shapes other than the plain house, by the name a road door's
  * `facade` gives (GamesWorld::FACADES, which a test keeps in step): `build`
  * draws it as building() does, `sign` says where its landmark's sign goes
@@ -2058,6 +2299,16 @@ export const FACADES = {
         },
         dust(box) {
             return { radius: box.width / 2, high: box.height + box.roof };
+        },
+    },
+    billboard: {
+        build: gameBoard,
+        sign(box) {
+            return {
+                y: box.height * (1 + GAME_BOARD.lamp * 0.6),
+                size: box.height * (GAME_BOARD.sign - GAME_BOARD.lamp * 0.6),
+                z: 2,
+            };
         },
     },
     butt: {

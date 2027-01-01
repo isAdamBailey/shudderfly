@@ -13,6 +13,7 @@ class WhatsNew
      * @var array<int, array{date: string, key: string}>
      */
     public const ENTRIES = [
+        ['date' => '2027-01-01', 'key' => 'whats_new.billboard'],
         ['date' => '2027-01-01', 'key' => 'whats_new.sick_in_bed'],
         ['date' => '2027-01-01', 'key' => 'whats_new.share_links'],
         ['date' => '2027-01-01', 'key' => 'whats_new.waved_back'],

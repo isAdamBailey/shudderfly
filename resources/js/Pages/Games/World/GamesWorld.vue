@@ -204,6 +204,7 @@ const ctx = {
         card.value = { component, props: cardProps };
     },
     goToScene,
+    visit,
     // On the scene's things, by id: whichever scene draws them does it.
     animate: (id, move) => sceneRef.value?.animate?.(id, move),
     toot: (castId, id, clip) => sceneRef.value?.toot?.(castId, id, clip),
@@ -246,9 +247,14 @@ const instrumentCtx = {
     playDrum,
 };
 
+// The thing last used, for its scene to put focus back on once the card it
+// opened closes.
+let used = null;
+
 /** Uses `item`, and if it's an instrument, tells everyone in the room what
  * was played. It has played here whether or not that goes. */
 function play(item) {
+    used = item.id;
     activate(item, ctx);
     const which = noteOf(item);
     if (which) presence.note({ id: item.id, which });
@@ -297,7 +303,10 @@ if (router.opens) {
     const item = props.scenes[scene]?.interactables?.find(
         (thing) => thing.id === spot
     );
-    if (item) activate(item, ctx, args);
+    if (item) {
+        used = item.id;
+        activate(item, ctx, args);
+    }
 }
 
 // What the aria-live region says: the place you've just arrived in, or why
@@ -366,6 +375,24 @@ async function goToScene(id, { spot, from } = {}) {
     transition.active = false;
 }
 
+/** Straight to the thing `spot` in scene `id`, from wherever you are (the
+ * billboard's games), and uses it once you're there. A browser that can't
+ * draw that scene uses it from where it is, rather than not at all. */
+async function visit(id, spot) {
+    const scene = props.scenes[id];
+    const item = scene?.interactables.find((thing) => thing.id === spot);
+    if (!item || transition.active) return;
+    follow.stop();
+    card.value = null;
+    if (id !== router.currentId.value && rendererFor(scene)) {
+        await goToScene(id, { spot });
+        // The way there wouldn't load (it has said so), or the world has
+        // gone meanwhile.
+        if (!stageEl.value || router.currentId.value !== id) return;
+    }
+    onActivate(item);
+}
+
 // The room's turn buttons: [quarter turns, label, glyph].
 const TURNS = [
     [-1, "turn_left", "↺"],
@@ -416,7 +443,7 @@ const stageLabel = computed(() => {
 
 function closeCard() {
     card.value = null;
-    sceneRef.value?.release();
+    sceneRef.value?.release(used);
     // A follow the card held up carries on.
     follow.nudge();
 }
