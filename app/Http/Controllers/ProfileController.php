@@ -7,6 +7,7 @@ use App\Http\Requests\ProfileUpdateRequest;
 use App\Mail\ContactAdmins;
 use App\Models\User;
 use App\Services\PushNotificationService;
+use App\Support\Avatars;
 use App\Support\QuietFlash;
 use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Illuminate\Http\JsonResponse;
@@ -96,7 +97,7 @@ class ProfileController extends Controller
     public function updateAvatar(Request $request)
     {
         $validated = $request->validate([
-            'avatar' => ['nullable', 'string', Rule::in($this->getAllowedAvatarIds())],
+            'avatar' => ['nullable', 'string', Rule::in(Avatars::IDS)],
         ]);
 
         $request->user()->update([
@@ -104,29 +105,6 @@ class ProfileController extends Controller
         ]);
 
         return QuietFlash::on(back(), __('messages.avatar.updated'));
-    }
-
-    /**
-     * Get the list of allowed avatar IDs.
-     *
-     * Must stay in sync with the styles defined in
-     * resources/js/constants/avatars.js (12 avatars per style).
-     *
-     * @return array<string>
-     */
-    protected function getAllowedAvatarIds(): array
-    {
-        $stylePrefixes = ['avatar', 'bigears', 'avataaars', 'adventurer'];
-        $countPerStyle = 12;
-
-        $ids = [];
-        foreach ($stylePrefixes as $prefix) {
-            for ($i = 1; $i <= $countPerStyle; $i++) {
-                $ids[] = "{$prefix}-{$i}";
-            }
-        }
-
-        return $ids;
     }
 
     /**

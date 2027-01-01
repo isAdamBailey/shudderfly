@@ -20,6 +20,10 @@ _Avoid_: track, chase
 One person getting another's attention wherever they are on the site. It happens now or not at all: nothing is saved, and only someone online gets it.
 _Avoid_: poke, ping, nudge, notification
 
+**Avatar**:
+The character someone has picked to be, the Butt or Guster: their picture everywhere on the site, and who they are in the Games World. Someone without one shows their initials, and is the Butt in the world.
+_Avoid_: profile picture, face, preset
+
 ## Spoken words
 
 **AI voice**:

@@ -1232,4 +1232,9 @@ return [
     'games.world.billboard.go' => ':game, lieu : :place',
     'games.world.billboard.speak' => 'Écouter :game',
     'whats_new.billboard' => 'Il y a un nouveau panneau dans la rue avec tous les jeux. Touche un jeu pour y aller tout de suite, ou touche le bouton parler pour savoir ce que c\'est.',
+    'avatar.intro' => 'Sois les Fesses ou Guster, ou montre tes initiales.',
+    'avatar.current' => 'Ton avatar maintenant',
+    'avatar.choices' => 'Choisis un avatar',
+    'avatar.clear' => 'Utiliser mes initiales',
+    'whats_new.avatars' => 'Maintenant, tu peux être les Fesses ou Guster ! Choisis sur la page de ton compte et ce sera ton image partout. Les anciens visages ont disparu, alors choisis à nouveau.',
 ];

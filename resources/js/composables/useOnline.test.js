@@ -2,6 +2,7 @@ import WaveOverlay from "@/Components/WaveOverlay.vue";
 import OnlineList from "@/Layouts/Nav/OnlineList.vue";
 import { speakPhrase } from "@/composables/speechPlayback";
 import {
+    COME_BACK_MS,
     LINGER_MS,
     PLACES_KEPT_MS,
     WAVE_EVERY_MS,
@@ -316,6 +317,159 @@ describe("where people are in the Games World", () => {
             'games.index/{"scene":"house.hall","with":2}'
         );
         expect(wrapper.emitted("close")).toHaveLength(1);
+    });
+});
+
+describe("a new avatar", () => {
+    const pick = async (avatar) => {
+        mockPage.props.auth = { user: { ...ME, avatar } };
+        await nextTick();
+    };
+    const avatarOf = (state, id = 2) =>
+        state.others.value.find((p) => p.id === id)?.avatar;
+
+    it("joins again with yours, saying so first, and keeps the rest", async () => {
+        const { state } = use();
+        presence.here([ME, MOM]);
+        presence.place({ scene: "road" }, { user_id: 2 });
+        state.setPlace("house.hall");
+        waveFrom(MOM);
+        presence.whisper.mockClear();
+
+        await pick("guster");
+
+        expect(presence.whisper.mock.calls).toEqual([
+            ["avatar", { avatar: "guster" }],
+        ]);
+        expect(window.Echo.leave.mock.calls).toEqual([["online"]]);
+        expect(window.Echo.join).toHaveBeenCalledTimes(2);
+        expect(window.Echo.private).toHaveBeenCalledTimes(1);
+        expect(presence.whisper.mock.invocationCallOrder[0]).toBeLessThan(
+            window.Echo.leave.mock.invocationCallOrder[0]
+        );
+        expect(state.ready.value).toBe(true);
+        expect(state.others.value[0].scene).toBe("road");
+        expect(state.wave.value.from.name).toBe("Mom");
+
+        // Back in: where you are is said again.
+        presence.here([{ ...ME, avatar: "guster" }, MOM]);
+        expect(presence.whisper).toHaveBeenCalledWith(
+            "place",
+            expect.objectContaining({ scene: "house.hall" })
+        );
+    });
+
+    it("doesn't join again for anything else about you", async () => {
+        use();
+        presence.here([ME, MOM]);
+        mockPage.props.auth = { user: { ...ME, name: "Myself" } };
+        await nextTick();
+        expect(window.Echo.join).toHaveBeenCalledTimes(1);
+    });
+
+    it("picked while still joining waits, then joins again once", async () => {
+        use();
+        await pick("butt");
+        await pick("guster");
+        expect(window.Echo.join).toHaveBeenCalledTimes(1);
+        presence.here([ME, MOM]);
+        expect(window.Echo.join).toHaveBeenCalledTimes(2);
+        presence.here([ME, MOM]);
+        expect(window.Echo.join).toHaveBeenCalledTimes(2);
+    });
+
+    it("is told to whoever comes while the channel has your old one", async () => {
+        const told = () =>
+            presence.whisper.mock.calls.filter(([e]) => e === "avatar").length;
+        use();
+        presence.here([ME, MOM]);
+        await pick("butt");
+        // Another tab of yours is still there, so you're known as you were:
+        // said on joining, and to whoever asks later.
+        presence.whisper.mockClear();
+        presence.here([ME, MOM]);
+        expect(told()).toBe(1);
+        presence.whisper.mockClear();
+        presence.where();
+        expect(presence.whisper.mock.calls).toEqual([
+            ["avatar", { avatar: "butt" }],
+        ]);
+
+        // That tab has gone, and you've joined again.
+        presence.here([{ ...ME, avatar: "butt" }, MOM]);
+        presence.whisper.mockClear();
+        presence.where();
+        expect(told()).toBe(0);
+    });
+
+    it("picked back in a tab that still shows it is told too", async () => {
+        mockPage.props.auth = { user: { ...ME, avatar: "guster" } };
+        use();
+        presence.here([{ ...ME, avatar: "guster" }, MOM]);
+        presence.avatar({ avatar: "butt" }, { user_id: 1 });
+        presence.whisper.mockClear();
+        await pick("guster");
+        expect(presence.whisper).toHaveBeenCalledWith("avatar", {
+            avatar: "guster",
+        });
+    });
+
+    it("tries again if we were refused", async () => {
+        use();
+        presence.here([ME, MOM]);
+        presence.wavesError();
+        await pick("butt");
+        expect(window.Echo.join).toHaveBeenCalledTimes(2);
+    });
+
+    it("picked in another tab is yours here too", () => {
+        use();
+        presence.here([ME, MOM]);
+        presence.avatar({ avatar: "guster" }, { user_id: 1 });
+        presence.here([{ ...ME, avatar: "guster" }, MOM]);
+        presence.whisper.mockClear();
+        presence.where();
+        expect(presence.whisper).not.toHaveBeenCalled();
+    });
+
+    it("of someone else shows at once, and they never seem to leave", () => {
+        const { state } = use();
+        presence.here([ME, MOM]);
+        presence.place({ scene: "road" }, { user_id: 2 });
+
+        presence.avatar({ avatar: "butt" }, { user_id: "2" });
+        expect(avatarOf(state)).toBe("butt");
+        presence.leaving(MOM);
+        expect(state.others.value[0].scene).toBe("road");
+        presence.joining({ ...MOM, avatar: "butt" });
+        vi.advanceTimersByTime(COME_BACK_MS);
+        expect(state.others.value[0]).toMatchObject({
+            avatar: "butt",
+            scene: "road",
+        });
+
+        // Leaving for real is at once again.
+        presence.leaving(MOM);
+        expect(names(state)).toEqual([]);
+    });
+
+    it("lets someone go who never comes back", () => {
+        const { state } = use();
+        presence.here([ME, MOM]);
+        presence.avatar({ avatar: null }, { user_id: 2 });
+        presence.leaving(MOM);
+        expect(names(state)).toEqual(["Mom"]);
+        vi.advanceTimersByTime(COME_BACK_MS);
+        expect(names(state)).toEqual([]);
+    });
+
+    it("has to be one there is", () => {
+        const { state } = use();
+        presence.here([ME, { ...MOM, avatar: "butt" }]);
+        for (const data of [null, {}, { avatar: "x" }, { avatar: {} }]) {
+            presence.avatar(data, { user_id: 2 });
+        }
+        expect(avatarOf(state)).toBe("butt");
     });
 });
 

@@ -30,8 +30,8 @@ Broadcast::channel(BroadcastChannel::name('messages'), function ($user) {
 // The Games World together (issue #174). `world.{scene}` is the scene
 // someone is standing in; who is in the world at all, and where, is said on
 // `online`, below. Members
-// are { id, name, avatar } and nothing else, `avatar` the preset id they
-// picked or null (issue #208). Scene ids are `road` or `building.room`
+// are { id, name, avatar } and nothing else, `avatar` the one they picked
+// (App\Support\Avatars) or null (issue #208). Scene ids are `road` or `building.room`
 // (one dot at most; a deeper id needs a third pattern), and a channel
 // parameter can't hold a dot, so a room's channel takes two. Off with
 // `world_together_enabled`, which refuses every join. Pusher only asks when
