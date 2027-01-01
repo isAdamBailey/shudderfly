@@ -9,10 +9,10 @@ import {
 import { computed, nextTick, onMounted, shallowRef, watch } from "vue";
 import { pastTap } from "../components/overlay.js";
 import {
-    bobLift,
     clamp,
     LANES,
     tossTilt,
+    travelLift,
     useGamesWorld,
 } from "./useGamesWorld.js";
 import { garageDoorOpen } from "./garageDoorState.js";
@@ -41,7 +41,8 @@ const PEEK_DEADBAND = 0.005;
  * the Butt is and says where everyone else is, as `world.others`; whatever
  * the player does to steer the Butt tells `stage.steered()`, which stops a
  * follow (useFollow), and the follow walks it with `api.walkUpTo` and
- * `api.walkThrough`. The drawer
+ * `api.walkThrough`. `stage.cast` is who you are here (avatarCast()): "the
+ * Butt" throughout is whoever that is, drawn and heard as them. The drawer
  * supplies what only it knows:
  * - dragTo(event, stageRect): called as a drag of the Butt starts; returns
  *   a function from each pointer event of the drag to where it sends the
@@ -197,13 +198,16 @@ export function useRoad(props, emit, options) {
 
     // --- The Butt ------------------------------------------------------------
 
+    const { cast } = props.stage;
+
     // CastMember in the DOM, a castMesh puppet in WebGL: both play().
     const buttCast = shallowRef(null);
 
-    /** Toots as the Butt, the puff at `at` (its own spot when left out). */
-    function greetingToot(at = null) {
+    /** Toots as `castId` (you, when left out), the puff at `at` (your own
+     * spot when left out). */
+    function greetingToot(at = null, castId = cast) {
         unlockToot();
-        toot("butt", at ?? buttPuffAt());
+        toot(castId, at ?? buttPuffAt());
     }
 
     /** Plays a one-shot on the Butt. */
@@ -242,7 +246,7 @@ export function useRoad(props, emit, options) {
     // The walking bob, as height above the road so the shadow stays put.
     // 12px of travel, never below 0, so the body never sinks into its own
     // shadow.
-    const buttLift = computed(() => bobLift(butt.bob));
+    const buttLift = computed(() => travelLift(cast, butt.bob));
 
     // --- Lifecycle ---------------------------------------------------------
 
@@ -528,6 +532,7 @@ export function useRoad(props, emit, options) {
         unlockToot,
         greetingToot,
         buttCast,
+        cast,
         buttLift,
         buttMoving,
         peekX,

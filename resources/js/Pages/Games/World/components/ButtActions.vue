@@ -2,12 +2,15 @@
 import Button from "@/Components/Button.vue";
 import SecondaryButton from "@/Components/SecondaryButton.vue";
 import { useTranslations } from "@/composables/useTranslations";
+import { CAST } from "@/constants/characters.js";
 import { computed, nextTick, onMounted, ref, watch } from "vue";
 
-// What the Butt can do, in the same panel as the invite picker. A wiggle or
-// a toot is your own, or aimed at one other person here, who sees it too.
+// What your character can do (the Butt, or whoever `cast` says you are), in
+// the same panel as the invite picker. A wiggle or a toot is your own, or
+// aimed at one other person here, who sees it too.
 const props = defineProps({
     others: { type: Array, default: () => [] },
+    cast: { type: String, required: true },
 });
 
 const emit = defineEmits(["wiggle", "toot", "close"]);
@@ -60,7 +63,7 @@ function send(kind) {
                 id="butt-actions-title"
                 class="butt-actions-title font-semibold"
             >
-                {{ t("games.world.actions") }}
+                {{ t(CAST[cast].nameKey) }}
             </legend>
             <p
                 v-if="others.length === 0"

@@ -10,6 +10,8 @@ import { primeSpeech } from "@/composables/speechPlayback";
 import { useSiteSetting } from "@/composables/useSiteSetting";
 import { usePermissions } from "@/composables/permissions";
 import { useTranslations } from "@/composables/useTranslations";
+import CastIcon from "@/Components/Games/Cast/CastIcon.vue";
+import { avatarCast, CAST } from "@/constants/characters.js";
 import { sameId } from "@/utils/object";
 import { usePreferredReducedMotion } from "@vueuse/core";
 import {
@@ -55,6 +57,11 @@ const props = defineProps({
 
 const { t } = useTranslations();
 const page = usePage();
+// Who you are here, by the avatar you picked.
+const cast = avatarCast(page.props.auth?.user?.avatar);
+/** The key of `games.world.<name>` worded for who you are. */
+const wordedFor = (name) =>
+    `games.world.${name}${cast === "butt" ? "" : `_${cast}`}`;
 const { canEditPages } = usePermissions();
 const blockingEnabled = useSiteSetting("unblock_requests_enabled");
 
@@ -434,9 +441,7 @@ const stageLabel = computed(() => {
         });
     }
     return t(
-        mode.value === "dom"
-            ? "games.world.stage_aria"
-            : "games.world.stage_lanes_aria",
+        wordedFor(mode.value === "dom" ? "stage_aria" : "stage_lanes_aria"),
         { title }
     );
 });
@@ -724,6 +729,7 @@ function doToot(id) {
 
 // `radioOn(songs)`: whether a radio's songs are playing, for its dial.
 const stage = {
+    cast,
     beginGesture,
     resetScroll,
     focus: focusStage,
@@ -815,14 +821,18 @@ const stage = {
                 class="world-actions-toggle bg-theme-primary text-theme-button hover:bg-theme-button"
                 :aria-expanded="actionsOpen"
                 aria-controls="butt-actions"
-                :aria-label="t('games.world.actions_open')"
+                :aria-label="t(wordedFor('actions_open'))"
                 @click="actionsOpen = !actionsOpen"
             >
-                <span aria-hidden="true">🍑</span>
+                <CastIcon
+                    :emoji="CAST[cast].emoji"
+                    :figure="CAST[cast].figure"
+                />
             </button>
 
             <ButtActions
                 v-if="actionsOpen && !card"
+                :cast="cast"
                 :others="presence.others.value"
                 @wiggle="doWiggle"
                 @toot="doToot"

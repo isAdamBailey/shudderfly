@@ -2,6 +2,7 @@
 import { usePage } from "@inertiajs/vue3";
 import CastMember from "@/Components/Games/Cast/CastMember.vue";
 import TootPuff from "@/Components/Games/Cast/TootPuff.vue";
+import { CAST, travelMove } from "@/constants/characters.js";
 import { useTranslations } from "@/composables/useTranslations";
 import { sameId } from "@/utils/object";
 import { computed, ref } from "vue";
@@ -54,6 +55,7 @@ const {
     unlockToot,
     greetingToot,
     buttCast,
+    cast,
     buttLift,
     buttMoving,
     peekX,
@@ -133,16 +135,19 @@ function setOtherCast(id, el) {
     else delete otherCasts[id];
 }
 
-/** Someone here tooted or wiggled: it plays on their butt. */
+/** Someone here tooted or wiggled: it plays on them. */
 function hearGesture(id, kind) {
     if (kind === "toot") {
         const other = world.others.find((o) => sameId(o.id, id));
         const butt = buttEl.value;
         if (other && butt) {
-            greetingToot({
-                x: other.x,
-                y: butt.offsetTop + butt.offsetHeight / 2,
-            });
+            greetingToot(
+                {
+                    x: other.x,
+                    y: butt.offsetTop + butt.offsetHeight / 2,
+                },
+                other.cast
+            );
         }
     }
     otherCasts[id]?.play(kind);
@@ -234,9 +239,10 @@ defineExpose({ ...api, hearGesture });
                 @click="stage.follow?.(other.id)"
             >
                 <CastMember
-                    id="butt"
+                    :id="other.cast"
+                    :key="other.cast"
                     :ref="(el) => setOtherCast(other.id, el)"
-                    :move="other.walking ? 'walk' : null"
+                    :move="travelMove(other.cast, other.walking)"
                     :facing="other.facing < 0 ? 'left' : 'right'"
                     :lift="other.lift"
                 />
@@ -246,14 +252,14 @@ defineExpose({ ...api, hearGesture });
                 ref="buttEl"
                 class="butt"
                 role="img"
-                :aria-label="t('games.world.butt_aria')"
+                :aria-label="t(CAST[cast].nameKey)"
                 :style="buttStyle"
                 @pointerdown.prevent="onButtPointerDown"
             >
                 <CastMember
-                    id="butt"
+                    :id="cast"
                     ref="buttCast"
-                    :move="buttMoving ? 'walk' : null"
+                    :move="travelMove(cast, buttMoving)"
                     :facing="butt.facing < 0 ? 'left' : 'right'"
                     :lift="buttLift"
                 />

@@ -374,6 +374,9 @@ export function castMovesCss() {
         }
     }
     rules.push(
+        // A looping move played once (Guster's wiggle, with play()): it has to
+        // end, as castMesh ends it, or it would never stop.
+        ".cast-once .cast-body { animation-iteration-count: 1; animation-delay: 0s; }",
         `.cast-landing .cast-squash { ${cssAnimation(
             "cast-land",
             LANDING

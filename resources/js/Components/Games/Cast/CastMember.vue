@@ -216,6 +216,7 @@ watch(
             `cast-${id}`,
             moveClass,
             {
+                'cast-once': oneShot,
                 'cast-landing': landing,
                 'cast-facing-left': facing === 'left',
                 'cast-rig': id === 'butt',

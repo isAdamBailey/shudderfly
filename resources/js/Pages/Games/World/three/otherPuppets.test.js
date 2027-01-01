@@ -33,6 +33,7 @@ function fakeKit() {
 
 const someone = (id, more) => ({
     id,
+    cast: "butt",
     x: 100,
     z: 200,
     facing: 1,
@@ -94,5 +95,40 @@ describe("createOtherPuppets", () => {
         others.play("2", "wiggle");
 
         expect(kit.made[0].play).toHaveBeenCalledWith("wiggle");
+    });
+
+    it("draws who they picked to be, and gets them about their own way", () => {
+        const kit = fakeKit();
+        const others = createOtherPuppets(kit, { add() {} });
+
+        others.sync(
+            [someone(2, { cast: "guster", walking: true })],
+            (o) => o,
+            0.016
+        );
+
+        expect(kit.made[0].id).toBe("guster");
+        expect(kit.made[0].setMove).toHaveBeenLastCalledWith("bounce");
+    });
+
+    it("swaps the puppet of someone who picks someone else to be", () => {
+        const kit = fakeKit();
+        const others = createOtherPuppets(kit, { add() {} });
+        others.setSize(120);
+        others.setTurn(1);
+        others.sync([someone(2)], (o) => o, 0.016);
+
+        const guster = someone(2, { cast: "guster" });
+        expect(others.sync([guster], (o) => o, 0.016)).toBe(true);
+
+        const [before, after] = kit.made;
+        expect(before.dispose).toHaveBeenCalled();
+        expect(after).toMatchObject({ id: "guster", options: { size: 120 } });
+        expect(after.group.rotation.y).toBe(1);
+        expect(after.group.position).toMatchObject({ x: 100, z: 200 });
+
+        others.play(2, "wiggle");
+        expect(after.play).toHaveBeenCalledWith("wiggle");
+        expect(before.play).not.toHaveBeenCalled();
     });
 });

@@ -1,4 +1,4 @@
-import { CAST_MOVES } from "@/constants/characters.js";
+import { CAST_MOVES, travelMove } from "@/constants/characters.js";
 import { approach } from "@/utils/math";
 import { own } from "@/utils/object";
 import {
@@ -103,8 +103,9 @@ const SPOT = { angle: 0.42, penumbra: 0.55, beam: 0.07 };
 
 /**
  * Builds a room from its scene data (`room`: { size, walls, lights,
- * photos, interactables }), with the Butt at `butt` ({ x, z }), in the light of
- * seasonal `theme` (at `night` in dark mode), its EXIT signs reading
+ * photos, interactables }), with the Butt at `butt` ({ x, z }), or whoever
+ * `cast` says is standing in for it (avatarCast()), in the light of seasonal
+ * `theme` (at `night` in dark mode), its EXIT signs reading
  * `exitWord`, a Garage's door in style `garageDoorStyle` with
  * `garageCount` on its opener's readout. Returns { scene, camera,
  * layout(L), sync(view, dt),
@@ -119,6 +120,7 @@ export function createRoomScene(
     {
         room,
         butt: buttAt,
+        cast = "butt",
         theme,
         night: startAtNight = false,
         exitWord = "Exit",
@@ -882,9 +884,8 @@ export function createRoomScene(
         hang(wallIn(lamp.data), beam);
     }
 
-    const butt = kit.castMesh("butt", { size: ROOM_SIZES.butt });
-    butt.setMove("idle");
-    // Other people's butts in the room (issue #174), the same size.
+    const butt = kit.castMesh(cast, { size: ROOM_SIZES.butt });
+    // Other people in the room (issue #174), the same size.
     const otherPuppets = createOtherPuppets(kit, scene);
     otherPuppets.setSize(ROOM_SIZES.butt);
     butt.group.position.set(buttAt.x, 0, buttAt.z);
@@ -1096,7 +1097,7 @@ export function createRoomScene(
             facing: view.butt.facing < 0 ? "left" : "right",
         });
         if (butt.setOpacity(view.buttOpacity ?? 1)) changed = true;
-        butt.setMove(view.butt.walking ? "walk" : "idle");
+        butt.setMove(travelMove(cast, view.butt.walking));
         changed =
             otherPuppets.sync(view.others ?? [], (other) => other, dt) ||
             changed;
@@ -1138,7 +1139,7 @@ export function createRoomScene(
         animateButt(move) {
             butt.play(move);
         },
-        /** Plays one-shot `move` on someone else's butt. */
+        /** Plays one-shot `move` on someone else. */
         playOther(id, move) {
             otherPuppets.play(id, move);
         },

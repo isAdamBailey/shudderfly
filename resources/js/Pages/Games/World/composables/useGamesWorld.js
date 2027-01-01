@@ -1,4 +1,6 @@
 import { reactive, computed, markRaw, onUnmounted, unref } from "vue";
+import { CAST_MOVE_DATA } from "@/Components/Games/Cast/castMoveData.js";
+import { avatarCast, CAST } from "@/constants/characters.js";
 import { approach } from "@/utils/math";
 
 export const WALK_SPEED = 220; // px/s while an arrow key is held
@@ -30,6 +32,13 @@ export function bobLift(bob) {
     return (1 - Math.cos(bob * 6)) * 6;
 }
 
+/** How high cast member `cast` is carried by travelling, from the phase of
+ * its bob: the walking bob, or 0 for one whose own move already leaves the
+ * ground (Guster's bounce). */
+export function travelLift(cast, bob) {
+    return CAST_MOVE_DATA[CAST[cast].travel].shadow ? 0 : bobLift(bob);
+}
+
 export function clamp(value, min, max) {
     return Math.min(max, Math.max(min, value));
 }
@@ -42,7 +51,8 @@ export function tossTilt(vx) {
 
 /**
  * Other people in a scene (issue #174), each walking to where they last said
- * they were: { id, name, avatar, x, z, lane, facing, walking, bob, lift }.
+ * they were: { id, name, avatar, cast, x, z, lane, facing, walking, bob,
+ * lift }, `cast` being who they are here (avatarCast()).
  * The road and a room both use it: the road has lanes and loops (`gap`,
  * `wrap`), a room has depth (`z`).
  *
@@ -74,10 +84,14 @@ export function useOthers({
         const kept = list.map((said) => {
             // Read, never watched: only what's drawn from it is.
             const to = markRaw(said);
+            const who = {
+                name: to.name,
+                avatar: to.avatar,
+                cast: avatarCast(to.avatar),
+            };
             const known = others.find((o) => o.id === to.id);
             if (known) {
-                known.name = to.name;
-                known.avatar = to.avatar;
+                Object.assign(known, who);
                 // A new spot, not just a new list: someone else moving.
                 if (known.to.x !== to.x || known.to.z !== to.z) {
                     known.speed = catchUp(known, to);
@@ -88,8 +102,7 @@ export function useOthers({
             return {
                 speed: WALK_SPEED,
                 id: to.id,
-                name: to.name,
-                avatar: to.avatar,
+                ...who,
                 x: wrap(to.x),
                 z: to.z,
                 lane: to.lane,
@@ -125,7 +138,7 @@ export function useOthers({
                 other.walking && !isReducedMotion()
                     ? (other.bob + dt) % (Math.PI * 2)
                     : 0;
-            other.lift = bobLift(other.bob);
+            other.lift = travelLift(other.cast, other.bob);
         }
     }
 

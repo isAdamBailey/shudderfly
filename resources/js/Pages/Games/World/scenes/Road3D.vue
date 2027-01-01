@@ -1,6 +1,7 @@
 <script setup>
 import { usePage } from "@inertiajs/vue3";
 import TootPuff from "@/Components/Games/Cast/TootPuff.vue";
+import { CAST } from "@/constants/characters.js";
 import TiltPermissionButton from "@/Components/TiltPermissionButton.vue";
 import { useDarkMode } from "@/composables/useDarkMode";
 import { useTranslations } from "@/composables/useTranslations";
@@ -73,6 +74,7 @@ const {
     unlockToot,
     greetingToot,
     buttCast,
+    cast,
     buttLift,
     peekX,
     peekY,
@@ -187,6 +189,7 @@ function boardWords() {
 onMounted(() => {
     const { renderer } = props.stage;
     graph = createRoadScene(renderer.three, renderer.kit, {
+        cast,
         theme: worldTheme(page.props.theme),
         nightTheme: worldNight(page.props.theme),
         night: dark.value,
@@ -381,12 +384,12 @@ function puffFor(other) {
     };
 }
 
-/** Someone here tooted or wiggled: it plays on their butt. */
+/** Someone here tooted or wiggled: it plays on them. */
 function hearGesture(id, kind) {
     if (kind === "toot") {
         const other = world.others.find((o) => sameId(o.id, id));
         const at = other && puffFor(other);
-        if (at) greetingToot(at);
+        if (at) greetingToot(at, other.cast);
     }
     graph?.playOther(id, kind);
 }
@@ -446,7 +449,7 @@ defineExpose({
             <div
                 class="butt"
                 role="img"
-                :aria-label="t('games.world.butt_aria')"
+                :aria-label="t(CAST[cast].nameKey)"
                 :style="boxStyle(buttSpot)"
                 @pointerdown.prevent="onButtPointerDown"
             ></div>
