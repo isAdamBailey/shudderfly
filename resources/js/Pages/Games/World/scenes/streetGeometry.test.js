@@ -10,6 +10,7 @@ import {
     BUTT_HOUSE,
     DOORS,
     FACADES,
+    GAME_BOARD,
     garageWing,
 } from "./streetGeometry.js";
 import { GARAGE_DOORS } from "../composables/useGarageStyles.js";
@@ -269,6 +270,73 @@ describe("street geometry", () => {
                 .filter((b) => b.min.y < box.height * BUTT_HOUSE.legs)) {
                 expect(b.min.x > gap - 1 || b.max.x < -gap + 1).toBe(true);
             }
+        });
+    });
+
+    describe("the billboard", () => {
+        const box = {
+            width: 340,
+            height: 200,
+            depth: 120,
+            roof: 200 * FACADE_SIZES.billboard.roof,
+        };
+        const board = () =>
+            building(THREE, {
+                ...box,
+                look: LOOK,
+                palette: 0,
+                facade: "billboard",
+            });
+
+        it("stands a gold-framed case on posts, show bulbs round it", () => {
+            const { body, windows, chasers } = board();
+
+            expect(painted(body, GAME_BOARD.gold)).toBe(true);
+            expect(painted(body, GAME_BOARD.case)).toBe(true);
+            expect(windows).toHaveLength(3);
+            expect(chasers.length).toBeGreaterThan(30);
+            const low = body.filter((part) => {
+                part.computeBoundingBox();
+                return part.boundingBox.min.y < box.height * 0.1;
+            });
+            expect(low).toHaveLength(2);
+            expect(painted(low, GAME_BOARD.post)).toBe(true);
+        });
+
+        it("keeps its lamps and emoji within its box", () => {
+            const { body, windows } = board();
+            const sign = FACADES.billboard.sign(box);
+
+            expect(topOf([...body, ...windows])).toBeLessThanOrEqual(
+                box.height + box.roof
+            );
+            expect(sign.y + sign.size).toBeLessThanOrEqual(
+                box.height + box.roof
+            );
+        });
+
+        it("paints its title and every game on it", () => {
+            const [label] = board().labels;
+            const written = [];
+            const ctx = new Proxy(
+                {
+                    measureText: (text) => ({ width: text.length * 10 }),
+                    fillText: (text) => written.push(text),
+                },
+                { get: (o, key) => o[key] ?? (() => {}), set: () => true }
+            );
+
+            label.draw(ctx, {
+                board: { title: "Play!", games: ["Toot Catch", "Poop Boom"] },
+            });
+
+            expect(label.lit).toBe(true);
+            expect([...new Set(written)]).toEqual([
+                "Play!",
+                "Toot Catch",
+                "Poop Boom",
+            ]);
+            expect(() => label.draw(ctx)).not.toThrow();
         });
     });
 

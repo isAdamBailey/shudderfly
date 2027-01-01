@@ -73,6 +73,8 @@ export const FACADE_SIZES = {
     // A tin can, taller than it's wide (so not as wide as the rest), its
     // lid's seam all that's over it.
     beans: { width: 1.25, height: 1.7, roof: 0.05 },
+    // The billboard of games: its `roof` is the sign on top of the board.
+    billboard: { width: 1.7, height: 1.3, roof: 0.24 },
 };
 // The flat road's drifter spots: rows and columns as stage shares, px size.
 export const DRIFTERS = { count: 4, size: 38, drift: 60, period: 18 };

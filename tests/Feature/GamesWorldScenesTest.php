@@ -149,6 +149,36 @@ class GamesWorldScenesTest extends TestCase
         }
     }
 
+    public function test_the_billboard_lists_every_game_and_minigame_where_it_stands(): void
+    {
+        $scenes = GamesWorld::scenes();
+        $board = collect($scenes['road']['interactables'])->firstWhere('type', 'billboard');
+
+        $this->assertSame('Play a game!', $board['label']);
+        $placed = [];
+        foreach (GamesWorld::definitions() as $sceneId => $scene) {
+            foreach ($scene['interactables'] as $item) {
+                if (in_array($item['type'], ['game', 'minigame'], true)) {
+                    $placed[] = "{$sceneId} {$item['id']}";
+                }
+            }
+        }
+        $this->assertSame($placed, array_map(fn ($game) => "{$game['scene']} {$game['spot']}", $board['games']));
+        $this->assertCount(count(GameController::games()) + count(GamesWorld::MINIGAMES), $board['games']);
+
+        foreach ($board['games'] as $game) {
+            foreach (['name', 'line', 'place'] as $text) {
+                $this->assertNotEmpty($game[$text]);
+                $this->assertStringNotContainsString('messages.', $game[$text]);
+            }
+            $this->assertNotEmpty($game['emoji'] ?? $game['figure'] ?? $game['cast'] ?? null, $game['spot']);
+        }
+
+        $catch = collect($board['games'])->firstWhere('spot', 'toot-catch');
+        $this->assertSame('Toot Catch', $catch['name']);
+        $this->assertSame("Guster's Living Room", $catch['place']);
+    }
+
     public function test_every_cast_reference_is_in_the_cast(): void
     {
         foreach (GamesWorld::definitions() as $sceneId => $scene) {
@@ -380,7 +410,7 @@ class GamesWorldScenesTest extends TestCase
         $door = collect($scenes['road']['interactables'])->firstWhere('id', 'cockroach-house');
 
         $this->assertSame('door', $door['type']);
-        $this->assertSame(2400, $door['x']);
+        $this->assertSame(2900, $door['x']);
         $this->assertSame('far', $door['side']);
         $this->assertSame('cockroach-house.hall', $door['to']);
 

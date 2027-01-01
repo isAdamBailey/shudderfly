@@ -147,9 +147,6 @@ const layout = computed(() =>
     bounds.w ? roomLayout(props.scene, bounds, faced.value) : null
 );
 
-// The interactable last used, to put focus back on.
-let lastUsed = null;
-
 const start = arrivalSpot(props.scene, props.arrival);
 // Where the camera looks along the wall it faces. A wall longer than the
 // frame scrolls to keep the Butt in view; anything else stays put.
@@ -206,7 +203,6 @@ const room = useRoom(props.scene, {
     usable,
     isReducedMotion: () => reduced.value,
     onArrive(item) {
-        lastUsed = item.id;
         // Stairs are climbed first, and gone up (or down) once the Butt's
         // out of sight.
         if (item.stairs && !reduced.value) {
@@ -1468,9 +1464,10 @@ defineExpose({
     onKeyup,
     activateNearest,
     unfreeze,
-    release() {
+    // A card has closed: focus back on thing `id`, which opened it.
+    release(id) {
         unfreeze();
-        nextTick(() => lastUsed && focusItem(lastUsed));
+        nextTick(() => focusItem(id));
     },
     focusItem,
     pointOf,

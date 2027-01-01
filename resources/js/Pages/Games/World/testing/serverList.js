@@ -17,3 +17,8 @@ export function serverList(name) {
 export function serverRoadX(id) {
     return Number(php.match(new RegExp(`roadDoor\\('${id}', (\\d+),`))[1]);
 }
+
+/** GamesWorld's `const NAME = <number>`. */
+export function serverNumber(name) {
+    return Number(php.match(new RegExp(`const ${name} = (\\d+);`))[1]);
+}

@@ -1228,4 +1228,8 @@ return [
     'games.world.minigames.sick_in_bed_shared' => '{0} :name is still feeling too sick in :game. Can you make him smile?|[1,*] I made :name smile in :game!',
     'whats_new.sick_in_bed' => 'There\'s a new game in the Butt\'s bedroom! :name is sick in bed. Give him medicine and drinks until he smiles.',
     'whats_new.share_links' => 'When you share a game in the chat, you can tap its name to play it, in every language.',
+    'games.world.billboard.title' => 'Play a game!',
+    'games.world.billboard.go' => ':game, in :place',
+    'games.world.billboard.speak' => 'Hear about :game',
+    'whats_new.billboard' => 'There\'s a new billboard on the street with every game on it. Tap a game to go right to it, or tap the speak button to hear about it.',
 ];
