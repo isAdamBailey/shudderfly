@@ -11,7 +11,7 @@ import { useSiteSetting } from "@/composables/useSiteSetting";
 import { usePermissions } from "@/composables/permissions";
 import { useTranslations } from "@/composables/useTranslations";
 import CastIcon from "@/Components/Games/Cast/CastIcon.vue";
-import { avatarCast, CAST } from "@/constants/characters.js";
+import { avatarCast } from "@/constants/characters.js";
 import { sameId } from "@/utils/object";
 import { usePreferredReducedMotion } from "@vueuse/core";
 import {
@@ -824,10 +824,7 @@ const stage = {
                 :aria-label="t(wordedFor('actions_open'))"
                 @click="actionsOpen = !actionsOpen"
             >
-                <CastIcon
-                    :emoji="CAST[cast].emoji"
-                    :figure="CAST[cast].figure"
-                />
+                <CastIcon :figure="cast" />
             </button>
 
             <ButtActions

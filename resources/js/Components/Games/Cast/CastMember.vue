@@ -3,7 +3,8 @@ import PersonFace from "@/Components/Games/PersonFace.vue";
 import { CAST } from "@/constants/characters.js";
 import { useTranslations } from "@/composables/useTranslations";
 import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
-import { BUTT_FRAME, buttShapes } from "./buttDraw.js";
+import { buttShapes } from "./buttDraw.js";
+import ButtGlyph from "./ButtGlyph.vue";
 import CastIcon from "./CastIcon.vue";
 import { sampleButtPose } from "./buttRig.js";
 import {
@@ -11,13 +12,6 @@ import {
     installCastMoves,
     LANDING_HEIGHT,
 } from "./castMoveData.js";
-
-let buttFigures = 0;
-const buttViewBox = `${BUTT_FRAME.minX} ${BUTT_FRAME.minY} ${BUTT_FRAME.width} ${BUTT_FRAME.height}`;
-const buttFlip = `translate(0 ${
-    BUTT_FRAME.minY + BUTT_FRAME.maxY
-}) scale(1 -1)`;
-const buttWidth = `${BUTT_FRAME.width / BUTT_FRAME.height}em`;
 
 // The one way to draw a cast member (issue #130): the same glyph, depth,
 // ground shadow and moves for a character wherever it appears. Callers place
@@ -49,7 +43,6 @@ const props = defineProps({
 });
 
 const { t } = useTranslations();
-const buttFigId = `butt-fig-${++buttFigures}`;
 const buttPose = ref(sampleButtPose("idle"));
 const buttDrawing = computed(() =>
     props.id === "butt" ? buttShapes(buttPose.value) : []
@@ -239,81 +232,11 @@ watch(
                     <span v-if="id === 'face'" class="cast-face">
                         <PersonFace :gulping="activeMove === 'chomp'" />
                     </span>
-                    <svg
+                    <ButtGlyph
                         v-else-if="id === 'butt'"
                         class="butt-figure"
-                        :viewBox="buttViewBox"
-                        :style="{ width: buttWidth }"
-                    >
-                        <defs>
-                            <template
-                                v-for="(shape, index) in buttDrawing"
-                                :key="`${buttFigId}-${index}`"
-                            >
-                                <radialGradient
-                                    v-if="shape.r || shape.rx"
-                                    :id="`${buttFigId}-${index}`"
-                                    gradientUnits="userSpaceOnUse"
-                                    :cx="shape.lightX"
-                                    :cy="shape.lightY"
-                                    :r="shape.r || shape.rx"
-                                >
-                                    <stop
-                                        offset="0%"
-                                        :stop-color="shape.highlight"
-                                    />
-                                    <stop
-                                        offset="42%"
-                                        :stop-color="shape.color"
-                                    />
-                                    <stop
-                                        offset="100%"
-                                        :stop-color="shape.shade"
-                                    />
-                                </radialGradient>
-                            </template>
-                        </defs>
-                        <g :transform="buttFlip">
-                            <template
-                                v-for="(shape, index) in buttDrawing"
-                                :key="index"
-                            >
-                                <ellipse
-                                    v-if="shape.type === 'foot'"
-                                    class="butt-foot"
-                                    :cx="shape.x"
-                                    :cy="shape.y"
-                                    :rx="shape.rx"
-                                    :ry="shape.ry"
-                                    :fill="`url(#${buttFigId}-${index})`"
-                                />
-                                <ellipse
-                                    v-else-if="shape.type === 'cheek'"
-                                    class="butt-cheek"
-                                    :cx="shape.x"
-                                    :cy="shape.y"
-                                    :rx="shape.rx"
-                                    :ry="shape.ry"
-                                    :fill="`url(#${buttFigId}-${index})`"
-                                />
-                                <line
-                                    v-else
-                                    :class="
-                                        shape.type === 'leg'
-                                            ? 'butt-leg'
-                                            : 'butt-cleft'
-                                    "
-                                    :x1="shape.x1"
-                                    :y1="shape.y1"
-                                    :x2="shape.x2"
-                                    :y2="shape.y2"
-                                    :stroke="shape.color"
-                                    :stroke-width="shape.width"
-                                    stroke-linecap="round"
-                                />
-                            </template>
-                        </g>
-                    </svg>
+                        :shapes="buttDrawing"
+                    />
                     <CastIcon
                         v-else-if="member.figure"
                         :figure="member.figure"
@@ -367,10 +290,8 @@ watch(
     filter: drop-shadow(0.03em 0.04em 0 rgb(0 0 0 / 0.15));
 }
 
-.butt-figure {
+.cast-body .butt-figure {
     display: block;
-    height: 1em;
-    overflow: visible;
     filter: drop-shadow(0.03em 0.04em 0 rgb(0 0 0 / 0.15));
 }
 

@@ -69,11 +69,11 @@ class GamesWorldTogetherTest extends TestCase
     public function test_a_logged_in_user_joins_the_roster_as_their_id_name_and_avatar_only(): void
     {
         $this->together();
-        $user = User::factory()->create(['name' => 'Butt Friend', 'avatar' => 'bigears-7']);
+        $user = User::factory()->create(['name' => 'Butt Friend', 'avatar' => 'guster']);
 
         $member = $this->member($this->actingAs($user)->join('online'));
 
-        $this->assertSame(['id' => $user->id, 'name' => 'Butt Friend', 'avatar' => 'bigears-7'], $member);
+        $this->assertSame(['id' => $user->id, 'name' => 'Butt Friend', 'avatar' => 'guster'], $member);
     }
 
     public function test_someone_who_never_picked_an_avatar_joins_with_none(): void

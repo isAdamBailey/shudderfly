@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Http\Middleware\SetLocale;
+use App\Support\Avatars;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -11,7 +12,7 @@ class GamesWorldCharacterTest extends TestCase
 {
     use RefreshDatabase;
 
-    public function test_the_world_is_worded_for_guster_in_every_locale(): void
+    public function test_the_world_is_worded_for_every_avatar_in_every_locale(): void
     {
         // What names the Butt in each language.
         $butt = ['en' => 'Butt', 'es' => 'Trasero', 'fr' => 'Fesses'];
@@ -25,15 +26,17 @@ class GamesWorldCharacterTest extends TestCase
 
                 $this->assertStringContainsStringIgnoringCase($butt[$locale], $messages[$key], $where);
 
-                $guster = $messages["{$key}_guster"] ?? '';
-                $this->assertStringContainsString('Guster', $guster, $where);
-                $this->assertStringNotContainsStringIgnoringCase($butt[$locale], $guster, $where);
-                // The same placeholders, so the title still goes in.
-                $this->assertSame(
-                    str_contains($messages[$key], ':title'),
-                    str_contains($guster, ':title'),
-                    $where,
-                );
+                foreach (array_diff(Avatars::IDS, ['butt']) as $avatar) {
+                    $worded = $messages["{$key}_$avatar"] ?? '';
+                    $this->assertStringContainsString($messages["games.cast.$avatar"], $worded, $where);
+                    $this->assertStringNotContainsStringIgnoringCase($butt[$locale], $worded, $where);
+                    // The same placeholders, so the title still goes in.
+                    $this->assertSame(
+                        str_contains($messages[$key], ':title'),
+                        str_contains($worded, ':title'),
+                        $where,
+                    );
+                }
             }
         }
     }

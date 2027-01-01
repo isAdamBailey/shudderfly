@@ -336,6 +336,40 @@ describe("useWorldPresence on the street", () => {
         ]);
     });
 
+    it("draws a new pick at once, from who's online (issue #252)", () => {
+        // The scene's channel keeps the avatar they joined it with.
+        const friend = { ...FRIEND, avatar: "butt", scene: "road" };
+        const online = {
+            others: ref([friend]),
+            ready: ref(true),
+            setPlace: vi.fn(),
+        };
+        const presence = useWorldPresence({
+            enabled: true,
+            me: ME.id,
+            scenes: ["road"],
+            online,
+        });
+        presence.enterScene("road");
+        presence.join();
+        const road = echo.channels["testing.world.road"];
+        road.handlers.here([ME, { ...FRIEND, avatar: "butt" }]);
+        road.handlers.whispers.place(
+            { scene: "road", x: 800, z: 0, lane: 1 },
+            { user_id: 2 }
+        );
+
+        for (const avatar of ["guster", null]) {
+            online.others.value = [{ ...friend, avatar }];
+            expect(presence.others.value).toMatchObject([
+                { id: 2, avatar, x: 800 },
+            ]);
+        }
+        // Not on that list (yet): as they joined.
+        online.others.value = [];
+        expect(presence.others.value).toMatchObject([{ avatar: "butt" }]);
+    });
+
     it("drops what isn't a position, or isn't from someone in the scene", () => {
         const { presence, road } = onTheRoad();
         const { place, move } = road.handlers.whispers;

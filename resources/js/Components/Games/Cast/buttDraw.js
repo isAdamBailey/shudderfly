@@ -218,4 +218,6 @@ export function buttShapes(pose = sampleButtPose("idle")) {
     return shapes;
 }
 
-export const BUTT_FRAME = Object.freeze(boundsOf(buttShapes()));
+/** The Butt standing still. */
+export const BUTT_SHAPES = Object.freeze(buttShapes());
+export const BUTT_FRAME = Object.freeze(boundsOf(BUTT_SHAPES));

@@ -4,6 +4,7 @@ import {
     CAST_MOVE_DATA,
     castMovesCss,
 } from "@/Components/Games/Cast/castMoveData.js";
+import { AVATARS } from "./avatars.js";
 import {
     avatarCast,
     CAST,
@@ -118,9 +119,10 @@ describe("the cast registry", () => {
     });
 
     it("gives everyone you can be a way about, a wiggle and a toot", () => {
-        const playable = Object.values(CAST).filter((member) => member.travel);
-        expect(playable).toHaveLength(2);
-        for (const { moves, travel, tootPitch } of playable) {
+        for (const { moves, travel, tootPitch } of AVATARS.map(
+            (id) => CAST[id]
+        )) {
+            expect(travel).toBeDefined();
             expect(moves).toEqual(
                 expect.arrayContaining([travel, "wiggle", "toot"])
             );

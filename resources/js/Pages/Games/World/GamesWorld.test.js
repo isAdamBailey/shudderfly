@@ -1908,7 +1908,9 @@ describe("GamesWorld together", () => {
                 expect(wrapper.get(".butt").attributes("aria-label")).toBe(
                     "games.cast.butt"
                 );
-                expect(wrapper.get(".world-actions-toggle").text()).toBe("🍑");
+                expect(
+                    wrapper.find(".world-actions-toggle .butt-glyph").exists()
+                ).toBe(true);
                 wrapper.unmount();
             }
             wrapper = null;

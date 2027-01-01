@@ -1,3 +1,4 @@
+import { isAvatar } from "@/constants/avatars.js";
 import { own } from "@/utils/object";
 
 export const BUTT = "🍑";
@@ -105,8 +106,8 @@ const FOOD_MOVES = ["idle", "hop", "excited"];
  *   CastIcon draws for a game's or a particle's `figure`.
  * - nameKey: translation key for the character's name.
  * - moves: the CAST_MOVES this character does.
- * - travel: the one of them it gets about by. Only a character someone can be
- *   in the Games World has one (avatarCast()).
+ * - travel: the one of them it gets about by. Only the characters someone can
+ *   be in the Games World (avatars.js) have one.
  * - tootPitch: playbackRate for its toot (bigger = lower); absent if it
  *   doesn't toot.
  * - greet: a one-shot from its moves, played when the Butt comes up to it.
@@ -167,10 +168,10 @@ export const CAST = {
 };
 
 /** Who someone is in the Games World, as a CAST id, by the avatar they picked
- * (issue #252): the Butt with none, or one that isn't a character you can be.
+ * (issue #252): the Butt with none, or one nobody can pick any more.
  * For you and for everyone else there. */
 export function avatarCast(avatar) {
-    return own(CAST, avatar)?.travel ? avatar : "butt";
+    return isAvatar(avatar) ? avatar : "butt";
 }
 
 /** The move someone who is `cast` (avatarCast()) makes while `moving`: their

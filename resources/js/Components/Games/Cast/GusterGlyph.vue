@@ -6,6 +6,7 @@ let glyphs = 0;
 
 <script setup>
 import { computed } from "vue";
+import { nestedBox } from "./figureView.js";
 
 // Guster drawn inline, one em tall, where text would put an emoji: a game
 // piece, a card, a particle. Decorative. CastMember draws him with this
@@ -21,12 +22,7 @@ const props = defineProps({
 const box = computed(() =>
     props.size === null
         ? { class: "guster-inline", style: { width: `${GUSTER_SVG.aspect}em` } }
-        : {
-              x: props.x - (props.size * GUSTER_SVG.aspect) / 2,
-              y: props.y - props.size / 2,
-              width: props.size * GUSTER_SVG.aspect,
-              height: props.size,
-          }
+        : nestedBox(props, GUSTER_SVG.aspect)
 );
 
 // His gloss gradients need ids of their own on the page.

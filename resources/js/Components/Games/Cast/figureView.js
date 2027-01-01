@@ -68,3 +68,14 @@ export function boundsOf(shapes) {
         height: maxY - minY,
     };
 }
+
+/** Where a glyph's <svg> goes inside another: `size` high in its units,
+ * `aspect` as wide, centred on (x, y). */
+export function nestedBox({ size, x, y }, aspect) {
+    return {
+        x: x - (size * aspect) / 2,
+        y: y - size / 2,
+        width: size * aspect,
+        height: size,
+    };
+}
