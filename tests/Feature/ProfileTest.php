@@ -106,41 +106,19 @@ class ProfileTest extends TestCase
     {
         $user = User::factory()->create();
 
-        $response = $this
-            ->actingAs($user)
-            ->from(route('dashboard'))
-            ->patch('/profile/avatar', [
-                'avatar' => 'avatar-1',
-            ]);
-
-        $response
-            ->assertSessionHasNoErrors()
-            ->assertRedirect(route('dashboard'));
-
-        $user->refresh();
-
-        $this->assertSame('avatar-1', $user->avatar);
-    }
-
-    public function test_avatar_can_be_updated_with_new_styles()
-    {
-        $user = User::factory()->create();
-
-        foreach (['bigears-1', 'avataaars-6', 'adventurer-12'] as $avatarId) {
+        foreach (['butt', 'guster'] as $avatar) {
             $response = $this
                 ->actingAs($user)
                 ->from(route('dashboard'))
                 ->patch('/profile/avatar', [
-                    'avatar' => $avatarId,
+                    'avatar' => $avatar,
                 ]);
 
             $response
                 ->assertSessionHasNoErrors()
                 ->assertRedirect(route('dashboard'));
 
-            $user->refresh();
-
-            $this->assertSame($avatarId, $user->avatar);
+            $this->assertSame($avatar, $user->refresh()->avatar);
         }
     }
 
@@ -153,7 +131,7 @@ class ProfileTest extends TestCase
             ->actingAs($user)
             ->from(route('dashboard'))
             ->patch('/profile/avatar', [
-                'avatar' => 'avatar-2',
+                'avatar' => 'guster',
             ]);
 
         $response
@@ -162,12 +140,12 @@ class ProfileTest extends TestCase
 
         $user->refresh();
 
-        $this->assertSame('avatar-2', $user->avatar);
+        $this->assertSame('guster', $user->avatar);
     }
 
     public function test_avatar_can_be_cleared()
     {
-        $user = User::factory()->create(['avatar' => 'avatar-3']);
+        $user = User::factory()->create(['avatar' => 'butt']);
 
         $response = $this
             ->actingAs($user)
@@ -187,28 +165,45 @@ class ProfileTest extends TestCase
 
     public function test_invalid_avatar_is_rejected()
     {
-        $user = User::factory()->create();
+        $user = User::factory()->create(['avatar' => 'butt']);
 
-        $response = $this
-            ->actingAs($user)
-            ->from(route('profile.edit'))
-            ->patch('/profile/avatar', [
-                'avatar' => 'invalid-avatar',
-            ]);
+        // A made-up one, an old generated face, and a character nobody can be.
+        foreach (['invalid-avatar', 'bigears-7', 'toilet'] as $avatar) {
+            $response = $this
+                ->actingAs($user)
+                ->from(route('profile.edit'))
+                ->patch('/profile/avatar', [
+                    'avatar' => $avatar,
+                ]);
 
-        $response
-            ->assertSessionHasErrors('avatar')
-            ->assertRedirect(route('profile.edit'));
+            $response
+                ->assertSessionHasErrors('avatar')
+                ->assertRedirect(route('profile.edit'));
 
-        $user->refresh();
+            $this->assertSame('butt', $user->refresh()->avatar);
+        }
+    }
 
-        $this->assertNotSame('invalid-avatar', $user->avatar);
+    public function test_the_migration_clears_old_avatars_and_keeps_the_characters()
+    {
+        $avatars = ['avatar-1', 'bigears-7', 'butt', 'guster', null];
+        $users = array_map(
+            fn ($avatar) => User::factory()->create(['avatar' => $avatar]),
+            $avatars,
+        );
+
+        (require database_path('migrations/2027_01_01_000001_clear_generated_avatars.php'))->up();
+
+        $this->assertSame(
+            [null, null, 'butt', 'guster', null],
+            array_map(fn (User $user) => $user->refresh()->avatar, $users),
+        );
     }
 
     public function test_avatar_update_requires_authentication()
     {
         $response = $this->patch('/profile/avatar', [
-            'avatar' => 'avatar-1',
+            'avatar' => 'butt',
         ]);
 
         $response->assertRedirect('/login');

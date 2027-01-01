@@ -3,6 +3,7 @@ import { speakPhrase } from "@/composables/speechPlayback";
 import { useFlashMessage } from "@/composables/useFlashMessage";
 import { useSiteSetting } from "@/composables/useSiteSetting";
 import { useTranslations } from "@/composables/useTranslations";
+import { isAvatar } from "@/constants/avatars";
 import { channelName } from "@/utils/broadcastChannel";
 import { microphoneInUse } from "@/utils/microphone";
 import { sameId } from "@/utils/object";
@@ -41,6 +42,9 @@ const SHOWN_KEY = "waves.shown";
 // After joining again, how long people have to say they're still in the scene
 // they were in before.
 export const PLACES_KEPT_MS = 3000;
+// Someone with a new avatar leaves and comes straight back. If they aren't
+// back within this, they've gone.
+export const COME_BACK_MS = 5000;
 // This tab, among a person's others: each may be in a scene of its own.
 const TAB = Math.random().toString(36).slice(2, 10);
 
@@ -57,6 +61,17 @@ let placesTimer = null;
 let myScene = null;
 let saidScene = false;
 let online = null;
+// Whether `online` has let us in: nothing can be whispered on it before.
+let subscribed = false;
+// Whether to join again once it has, for an avatar picked meanwhile.
+let rejoinNext = false;
+// Your avatar, and the one the channel has for you. They differ while another
+// tab or device of yours stays joined as you were: Pusher keeps what the
+// first of them said.
+let myAvatar = null;
+let joinedAs = null;
+/** People joining again with a new avatar: user id → { timer, left }. */
+const comingBack = new Map();
 /** Ids waved at within WAVE_EVERY_MS. */
 const waved = reactive({});
 /** Waves still to show: [{ id, from: { id, name, avatar }, back, text, at }]. */
@@ -86,42 +101,7 @@ function connect(userId) {
         cancelWait = null;
         connectedAs = userId;
         try {
-            online = echo
-                .join(channelName("online"))
-                .here((here) => {
-                    members.value = here;
-                    ready.value = true;
-                    forgetOldPlaces();
-                    // Out of the world is said again too: the first time may
-                    // have been lost with the connection.
-                    if (myScene !== null || saidScene) tellPlace();
-                    whisper("where", {});
-                })
-                .joining((member) => {
-                    members.value = [
-                        ...members.value.filter(
-                            (m) => !sameId(m.id, member.id)
-                        ),
-                        member,
-                    ];
-                })
-                .leaving((member) => {
-                    members.value = members.value.filter(
-                        (m) => !sameId(m.id, member.id)
-                    );
-                    places.value = { ...places.value, [member.id]: [] };
-                })
-                .error(() => {
-                    members.value = [];
-                    ready.value = false;
-                    refused = true;
-                })
-                .listenForWhisper("place", hearPlace)
-                // Someone's tab has just come. Asked rather than told on
-                // `joining`, which says nothing of a person's second tab.
-                .listenForWhisper("where", () => {
-                    if (myScene !== null) tellPlace();
-                });
+            joinOnline(echo);
             echo.private(channelName(`waves.${userId}`))
                 .listen(".Waved", receive)
                 .error(() => (refused = true));
@@ -135,6 +115,115 @@ function connect(userId) {
     window.addEventListener("pageshow", tabBack);
 }
 
+function joinOnline(echo) {
+    subscribed = false;
+    rejoinNext = false;
+    online = echo
+        .join(channelName("online"))
+        .here((here) => {
+            subscribed = true;
+            joinedAs =
+                here.find((m) => sameId(m.id, connectedAs))?.avatar ?? null;
+            forgetComingBack();
+            members.value = here;
+            ready.value = true;
+            forgetOldPlaces();
+            // Out of the world is said again too: the first time may
+            // have been lost with the connection.
+            if (myScene !== null || saidScene) tellPlace();
+            whisper("where", {});
+            if (rejoinNext) rejoin();
+            else if (joinedAs !== myAvatar) tellAvatar();
+        })
+        .joining((member) => {
+            forgetComingBack(member.id);
+            members.value = [
+                ...members.value.filter((m) => !sameId(m.id, member.id)),
+                member,
+            ];
+        })
+        .leaving((member) => {
+            const back = comingBack.get(String(member.id));
+            if (back) back.left = true;
+            else gone(member.id);
+        })
+        .error(() => {
+            subscribed = false;
+            members.value = [];
+            ready.value = false;
+            refused = true;
+        })
+        .listenForWhisper("place", hearPlace)
+        .listenForWhisper("avatar", hearAvatar)
+        // Someone's tab has just come. Asked rather than told on
+        // `joining`, which says nothing of a person's second tab.
+        .listenForWhisper("where", () => {
+            if (myScene !== null) tellPlace();
+            if (joinedAs !== myAvatar) tellAvatar();
+        });
+}
+
+function tellAvatar() {
+    whisper("avatar", { avatar: myAvatar });
+}
+
+/** Joins `online` again with a new avatar: what the others know of you is
+ * fixed when you join. They're told first, so they don't take it for leaving,
+ * and because nobody hears you join while another tab of yours is there.
+ * Your own list, place and waves stay as they are. */
+function rejoin() {
+    if (connectedAs === null) return;
+    // Not let in before: trying again joins with it.
+    if (refused) return retryHere();
+    // Still being let in, maybe as you were: again once that's done.
+    if (!subscribed) {
+        rejoinNext = true;
+        return;
+    }
+    tellAvatar();
+    try {
+        window.Echo.leave(channelName("online"));
+        joinOnline(window.Echo);
+    } catch (e) {
+        console.error("Error joining who's online again:", e);
+        refused = true;
+    }
+}
+
+/** Someone has a new avatar, and may be about to join again with it. It may
+ * be you, in another tab. */
+function hearAvatar(data, meta) {
+    const id = meta?.user_id;
+    const avatar = data?.avatar;
+    if (avatar !== null && !isAvatar(avatar)) return;
+    if (!members.value.some((m) => sameId(m.id, id))) return;
+    if (sameId(id, connectedAs)) myAvatar = avatar;
+    members.value = members.value.map((m) =>
+        sameId(m.id, id) ? { ...m, avatar } : m
+    );
+    forgetComingBack(id);
+    const timer = setTimeout(() => {
+        const back = comingBack.get(String(id));
+        comingBack.delete(String(id));
+        if (back.left) gone(id);
+    }, COME_BACK_MS);
+    comingBack.set(String(id), { timer, left: false });
+}
+
+/** Stops waiting for `id` to come back, or for everyone. */
+function forgetComingBack(id = null) {
+    const ids = id === null ? [...comingBack.keys()] : [String(id)];
+    for (const key of ids) {
+        clearTimeout(comingBack.get(key)?.timer);
+        comingBack.delete(key);
+    }
+}
+
+function gone(id) {
+    members.value = members.value.filter((m) => !sameId(m.id, id));
+    places.value = { ...places.value, [id]: [] };
+}
+
 function leaveChannels() {
     cancelWait?.();
     cancelWait = null;
@@ -143,6 +232,8 @@ function leaveChannels() {
     window.removeEventListener("pagehide", tabGoing);
     window.removeEventListener("pageshow", tabBack);
     clearTimeout(placesTimer);
+    forgetComingBack();
+    subscribed = false;
     if (connectedAs !== null) {
         window.Echo?.leave(channelName("online"));
         window.Echo?.leave(channelName(`waves.${connectedAs}`));
@@ -157,7 +248,7 @@ function leaveChannels() {
 /** Whispers to everyone online. Pusher bills a whisper nobody hears, so alone
  * nothing goes: whoever comes asks. */
 function whisper(event, data) {
-    if (!ready.value || members.value.length < 2) return false;
+    if (!subscribed || members.value.length < 2) return false;
     try {
         online.whisper(event, data);
         return true;
@@ -324,8 +415,17 @@ function start() {
     };
     scope.run(() => {
         watch(
-            userIdNow,
-            (userId) => {
+            [userIdNow, () => page.props.auth?.user],
+            ([userId, user], [lastUserId]) => {
+                const told = myAvatar;
+                myAvatar = user?.avatar ?? null;
+                if (userId && userId === lastUserId) {
+                    // Saved by now, so joining again gives the others the
+                    // new one. Not compared with this page's last, which is
+                    // out of date once you've picked in another tab.
+                    if (myAvatar !== told) rejoin();
+                    return;
+                }
                 disconnect();
                 if (userId) connect(userId);
             },

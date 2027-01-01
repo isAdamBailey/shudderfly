@@ -203,6 +203,21 @@
     shadow;
     }
 
+    /* The circle behind each avatar (Avatar.vue), the same in dark mode. */
+    .bg-theme-avatar-butt {
+        @apply bg-indigo-300
+    christmas:bg-christmas-ice
+    halloween:bg-halloween-spooky
+    fireworks:bg-blue-500;
+    }
+
+    .bg-theme-avatar-guster {
+        @apply bg-amber-400
+    christmas:bg-christmas-poinsettia
+    halloween:bg-halloween-candy
+    fireworks:bg-red-500;
+    }
+
     /* Rainbow Gradient.
 
        Three stops per theme, not more: a Tailwind gradient has a single

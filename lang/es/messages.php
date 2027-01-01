@@ -1232,4 +1232,9 @@ return [
     'games.world.billboard.go' => ':game, en :place',
     'games.world.billboard.speak' => 'Escuchar sobre :game',
     'whats_new.billboard' => 'Hay un cartel nuevo en la calle con todos los juegos. Toca un juego para ir directo a él, o toca el botón de hablar para escuchar de qué trata.',
+    'avatar.intro' => 'Sé el Trasero o Guster, o muestra tus iniciales.',
+    'avatar.current' => 'Tu avatar ahora',
+    'avatar.choices' => 'Elige un avatar',
+    'avatar.clear' => 'Usar mis iniciales',
+    'whats_new.avatars' => '¡Ahora puedes ser el Trasero o Guster! Elige uno en la página de tu cuenta y será tu imagen en todas partes. Las caras de antes ya no están, así que elige otra vez.',
 ];

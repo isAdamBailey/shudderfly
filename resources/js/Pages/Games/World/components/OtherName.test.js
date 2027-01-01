@@ -6,7 +6,7 @@ describe("OtherName", () => {
     it("shows the avatar they picked before their name", () => {
         const wrapper = mount(OtherName, {
             props: {
-                user: { id: 2, name: "Butt Friend", avatar: "bigears-7" },
+                user: { id: 2, name: "Butt Friend", avatar: "guster" },
             },
         });
 

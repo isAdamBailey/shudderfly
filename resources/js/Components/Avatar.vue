@@ -1,7 +1,22 @@
+<script>
+import ButtGlyph from "@/Components/Games/Cast/ButtGlyph.vue";
+import GusterGlyph from "@/Components/Games/Cast/GusterGlyph.vue";
+
+// Each avatar's drawing and the circle behind it (app.css, which follows the
+// season). The class names are written out so Tailwind finds them.
+const DRAWINGS = {
+    butt: { glyph: ButtGlyph, circle: "bg-theme-avatar-butt" },
+    guster: { glyph: GusterGlyph, circle: "bg-theme-avatar-guster" },
+};
+</script>
+
 <script setup>
-import { getAvatarById } from "@/constants/avatars";
+import { isAvatar } from "@/constants/avatars";
 import { computed } from "vue";
 
+// Someone's picture: the character they picked to be, or their initials with
+// none (or an old face's id, from a saved notification). Decorative beside
+// their name.
 const props = defineProps({
     user: {
         type: Object,
@@ -38,12 +53,9 @@ const avatarId = computed(() => {
     return null;
 });
 
-const avatarData = computed(() => {
-    if (avatarId.value) {
-        return getAvatarById(avatarId.value);
-    }
-    return null;
-});
+const drawing = computed(() =>
+    isAvatar(avatarId.value) ? DRAWINGS[avatarId.value] : null
+);
 
 const initials = computed(() => {
     if (!props.user?.name) {
@@ -83,36 +95,6 @@ const initialsUrl = computed(() => {
         initials.value
     )}&background=${backgroundColor}&color=ffffff&size=100&bold=true`;
 });
-
-const showInitials = computed(() => {
-    return !avatarData.value;
-});
-
-const sizePixels = {
-    xs: 24,
-    sm: 32,
-    md: 40,
-    lg: 48,
-    xl: 64,
-};
-
-const svgWithDimensions = computed(() => {
-    if (!avatarData.value) return null;
-    const svg = avatarData.value.svg;
-    const size = sizePixels[props.size] || 40;
-    if (svg.includes("viewBox") && !svg.includes("width=")) {
-        return svg.replace(
-            /<svg([^>]*)>/,
-            `<svg$1 width="${size}" height="${size}">`
-        );
-    }
-    if (svg.includes("width=") && svg.includes("height=")) {
-        return svg
-            .replace(/width="(\d+)"/, `width="${size}"`)
-            .replace(/height="(\d+)"/, `height="${size}"`);
-    }
-    return svg;
-});
 </script>
 
 <template>
@@ -120,14 +102,18 @@ const svgWithDimensions = computed(() => {
         :class="[
             sizeClasses[size],
             'rounded-full flex items-center justify-center overflow-hidden flex-shrink-0',
+            drawing?.circle,
         ]"
     >
-        <div
-            v-if="avatarData && !showInitials && svgWithDimensions"
-            :class="sizeClasses[size]"
-            class="rounded-full flex items-center justify-center"
-            v-html="svgWithDimensions"
-        ></div>
+        <!-- The whole figure, 84% of the circle high. -->
+        <svg
+            v-if="drawing"
+            viewBox="0 0 100 100"
+            class="w-full h-full"
+            aria-hidden="true"
+        >
+            <component :is="drawing.glyph" :x="50" :y="50" :size="84" />
+        </svg>
 
         <img
             v-else-if="initialsUrl"

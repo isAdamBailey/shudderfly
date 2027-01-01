@@ -28,7 +28,7 @@ class WavesTest extends TestCase
     {
         parent::setUp();
 
-        $this->me = User::factory()->create(['name' => 'Mom', 'avatar' => 'bigears-7']);
+        $this->me = User::factory()->create(['name' => 'Mom', 'avatar' => 'guster']);
         $this->friend = User::factory()->create();
         $this->together();
     }
@@ -66,7 +66,7 @@ class WavesTest extends TestCase
         $data = $this->actingAs($this->me)->join($this->online())->assertOk()->json('channel_data');
 
         $this->assertSame(
-            ['id' => $this->me->id, 'name' => 'Mom', 'avatar' => 'bigears-7'],
+            ['id' => $this->me->id, 'name' => 'Mom', 'avatar' => 'guster'],
             json_decode($data, true)['user_info'],
         );
     }
@@ -107,7 +107,7 @@ class WavesTest extends TestCase
             $this->assertSame([
                 'id' => $event->id,
                 'back' => false,
-                'from' => ['id' => $this->me->id, 'name' => 'Mom', 'avatar' => 'bigears-7'],
+                'from' => ['id' => $this->me->id, 'name' => 'Mom', 'avatar' => 'guster'],
             ], $event->broadcastWith());
 
             return true;

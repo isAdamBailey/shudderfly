@@ -1232,4 +1232,9 @@ return [
     'games.world.billboard.go' => ':game, in :place',
     'games.world.billboard.speak' => 'Hear about :game',
     'whats_new.billboard' => 'There\'s a new billboard on the street with every game on it. Tap a game to go right to it, or tap the speak button to hear about it.',
+    'avatar.intro' => 'Be the Butt or Guster, or show your initials.',
+    'avatar.current' => 'Your avatar now',
+    'avatar.choices' => 'Pick an avatar',
+    'avatar.clear' => 'Use my initials',
+    'whats_new.avatars' => 'Now you can be the Butt or Guster! Pick one on your Account page and it\'s your picture everywhere. The old faces are gone, so pick again.',
 ];
