@@ -332,6 +332,9 @@ useMinigameLoop((dt) => {
     }
 });
 
+// The score so far, for the card to give if the round is closed early.
+defineExpose({ score: computed(() => state.score) });
+
 // Where the faucet's nozzle and the mouth are on the field, for the streams
 // to start at.
 const nozzle = ref(null);
@@ -1022,6 +1025,8 @@ onMounted(() => {
 }
 
 .wis-hud {
+    /* On a short stage it's over a bottle: the tap is the bottle's. */
+    pointer-events: none;
     position: absolute;
     top: 0.5rem;
     left: 0.75rem;

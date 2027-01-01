@@ -7,6 +7,7 @@ import {
 } from "@/composables/useGameIntroSpeech";
 import MinigameCard from "./MinigameCard.vue";
 import TootCatch from "../minigames/TootCatch/TootCatch.vue";
+import WaterInTheStomach from "../minigames/WaterInTheStomach/WaterInTheStomach.vue";
 
 vi.mock("@/Components/ShareToChatButton.vue", () => ({
     default: {
@@ -47,8 +48,11 @@ const item = {
 
 let wrapper;
 
-async function mountCard() {
-    wrapper = mount(MinigameCard, { props: { item }, attachTo: document.body });
+async function mountCard(of = item) {
+    wrapper = mount(MinigameCard, {
+        props: { item: of },
+        attachTo: document.body,
+    });
     await nextTick();
     return wrapper;
 }
@@ -170,6 +174,27 @@ describe("MinigameCard", () => {
         await play();
         await wrapper.get(".minigame-close").trigger("click");
         expect(wrapper.emitted("cancel")).toHaveLength(2);
+    });
+
+    it("gives the score so far, to share, on leaving a round that has one", async () => {
+        await mountCard({ ...item, minigame: "water-in-the-stomach" });
+        await wrapper.get(".minigame-play").trigger("click");
+        await flushPromises();
+        wrapper.getComponent(WaterInTheStomach).vm.$.setupState.state.score = 5;
+
+        await wrapper.get(".minigame-close").trigger("click");
+        expect(wrapper.emitted("cancel")).toBeUndefined();
+        expect(
+            wrapper.getComponent({ name: "ShareToChatButton" }).props("score")
+        ).toBe(5);
+
+        // Escape still held from leaving the round doesn't skip the score.
+        const dialog = wrapper.get('[role="dialog"]');
+        await dialog.trigger("keydown.esc", { repeat: true });
+        expect(wrapper.emitted("cancel")).toBeUndefined();
+
+        await dialog.trigger("keydown.esc");
+        expect(wrapper.emitted("cancel")).toHaveLength(1);
     });
 
     it("closes on the backdrop, but not mid-game", async () => {

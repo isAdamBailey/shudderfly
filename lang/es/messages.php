@@ -1199,6 +1199,7 @@ return [
     'waves.wave_aria' => 'Saludar a :name',
     'waves.waved' => '¡Saludo enviado!',
     'waves.waving' => '¡:name te está saludando!',
+    'waves.waved_back' => '¡:name te devolvió el saludo!',
     'waves.back' => 'Devolver el saludo',
     'waves.failed' => 'Tu saludo no llegó. Inténtalo otra vez.',
     'whats_new.waves' => '¡Toca las personitas de arriba para ver quién está aquí ahora y salúdalas! Lo ven estén donde estén.',
@@ -1211,4 +1212,5 @@ return [
     'whats_new.small_waves' => 'Cuando alguien te saluda, el mensaje ahora es más pequeño y sale en una esquina, para no estorbarte.',
     'whats_new.soda_pop' => '¡Agua en la Panza tiene un nombre nuevo: Bebidas en la Panza! Amigo Pipí ahora se llama Amigo Panza, y también puede beber refresco. El agua hace pipí, pero el refresco hace reflujo. Y cuando termine un juego, toca Compartir mi puntuación para enseñársela a tus amigos.',
     'whats_new.newest_holiday_books' => 'En la página de libros, los libros de las fiestas y los del mes ahora empiezan por los más nuevos.',
+    'whats_new.waved_back' => 'Cuando saludas a alguien y te responde, ahora dice que te devolvió el saludo. Y en Bebidas en la Panza puedes parar antes y compartir tu puntuación.',
 ];

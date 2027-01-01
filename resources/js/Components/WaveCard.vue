@@ -7,7 +7,7 @@ import { useTranslations } from "@/composables/useTranslations";
 // One wave. Its own component so its buttons keep meaning this wave while it
 // fades out: a second tap mustn't answer or close the next one.
 const props = defineProps({
-    /** { id, from: { id, name, avatar } } */
+    /** { id, from: { id, name, avatar }, back, text } */
     wave: { type: Object, required: true },
 });
 
@@ -34,9 +34,11 @@ function waveBack() {
         </div>
         <div class="min-w-0">
             <p class="break-words text-sm font-bold">
-                {{ t("waves.waving", { name: wave.from.name }) }}
+                {{ wave.text }}
             </p>
+            <!-- A wave back ends it: nothing to answer. -->
             <Button
+                v-if="!wave.back"
                 type="button"
                 data-test="wave-back"
                 class="mt-2 min-h-11 !px-4"

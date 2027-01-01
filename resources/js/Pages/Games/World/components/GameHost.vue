@@ -141,10 +141,7 @@ const puffAt = (puff) => ({
                 />
             </div>
 
-            <div
-                v-else
-                class="game-host-score flex flex-1 flex-col items-center justify-center py-4"
-            >
+            <div v-else class="game-host-score score-panel">
                 <div class="text-[clamp(3rem,14vmin,4.5rem)] leading-none">
                     <CastMember v-if="game.cast" :id="game.cast" :move="null" />
                     <span v-else aria-hidden="true">{{ game.landmark }}</span>
@@ -154,7 +151,7 @@ const puffAt = (puff) => ({
                 >
                     {{ t("games.world.score", { score }) }}
                 </p>
-                <div class="mt-6 flex flex-col items-center gap-3">
+                <div class="score-actions">
                     <Button
                         ref="playRef"
                         type="button"

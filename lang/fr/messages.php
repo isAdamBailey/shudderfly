@@ -1199,6 +1199,7 @@ return [
     'waves.wave_aria' => 'Faire coucou à :name',
     'waves.waved' => 'Coucou envoyé !',
     'waves.waving' => ':name te fait coucou !',
+    'waves.waved_back' => ':name t\'a répondu coucou !',
     'waves.back' => 'Répondre au coucou',
     'waves.failed' => 'Ton coucou n\'est pas parti. Réessaie.',
     'whats_new.waves' => 'Touche les petits bonshommes en haut pour voir qui est là, et fais-leur coucou ! Ils le voient où qu\'ils soient.',
@@ -1211,4 +1212,5 @@ return [
     'whats_new.small_waves' => 'Quand quelqu\'un te fait coucou, le message est plus petit maintenant, dans un coin, pour ne pas te gêner.',
     'whats_new.soda_pop' => 'De l\'Eau dans le Ventre a un nouveau nom : Des Boissons dans le Ventre ! Copain Pipi s\'appelle maintenant Copain Bidon, et il peut aussi boire du soda. L\'eau fait du pipi, mais le soda fait un reflux. Et quand un jeu est fini, touche Partager mon score pour le montrer à tes amis.',
     'whats_new.newest_holiday_books' => 'Sur la page des livres, les livres des fêtes et ceux du mois commencent maintenant par les plus récents !',
+    'whats_new.waved_back' => 'Quand tu fais coucou à quelqu\'un et qu\'il te répond, c\'est bien écrit maintenant. Et dans Des Boissons dans le Ventre, tu peux t\'arrêter avant la fin et partager ton score.',
 ];

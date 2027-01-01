@@ -28,6 +28,8 @@ import { own } from "@/utils/object";
  * - finish({ score }): the round is over. The host shows the score (in
  *   the minigame's own `<name>_score` words) and offers another go, which
  *   mounts the minigame afresh.
+ * One with a long round also exposes its `score` so far (defineExpose), so
+ * leaving early gives that score, to share, rather than losing it.
  * Escape closes the host; the minigame needn't handle it.
  */
 const MINIGAMES = {

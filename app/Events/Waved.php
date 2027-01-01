@@ -22,7 +22,8 @@ class Waved implements ShouldBroadcastNow
     /** Names this wave, so a person's tabs can agree on which one showed it. */
     public string $id;
 
-    public function __construct(public User $from, public User $to)
+    /** @param  bool  $back  Whether it answers a wave from `$to`. */
+    public function __construct(public User $from, public User $to, public bool $back = false)
     {
         $this->id = (string) Str::uuid();
     }
@@ -43,12 +44,13 @@ class Waved implements ShouldBroadcastNow
     }
 
     /**
-     * @return array{id: string, from: array{id: int, name: string, avatar: ?string}}
+     * @return array{id: string, back: bool, from: array{id: int, name: string, avatar: ?string}}
      */
     public function broadcastWith(): array
     {
         return [
             'id' => $this->id,
+            'back' => $this->back,
             'from' => [
                 'id' => $this->from->id,
                 'name' => $this->from->name,
