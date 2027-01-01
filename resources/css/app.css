@@ -500,6 +500,24 @@
 @tailwind utilities;
 
 @layer components {
+    /* A Games World game's card before and after a round (MinigameCard,
+       GameHost). Scrolls rather than spill its buttons off a short stage,
+       where they also sit side by side (a phone held sideways). */
+    .score-panel {
+        @apply flex min-h-0 flex-1 flex-col items-center overflow-y-auto py-4;
+        justify-content: safe center;
+    }
+
+    .score-actions {
+        @apply mt-6 flex flex-col items-center gap-3;
+    }
+
+    @media (max-height: 500px) {
+        .score-actions {
+            @apply mt-3 flex-row flex-wrap justify-center;
+        }
+    }
+
     .btn-bulge {
         @apply transform-gpu transition-[transform,box-shadow,filter] duration-150 ease-out;
         touch-action: manipulation;

@@ -58,6 +58,7 @@ beforeEach(() => {
     mockPage.props.settings = { world_together_enabled: "1" };
     mockPage.props.translations = {
         "waves.waving": ":name is waving at you!",
+        "waves.waved_back": ":name waved back!",
     };
     const channel = {};
     for (const event of ["here", "joining", "leaving", "error"]) {
@@ -368,6 +369,15 @@ describe("being waved at", () => {
         await wrapper.get('[data-test="wave-back"]').trigger("click");
         expect(window.axios.post).toHaveBeenCalledWith("waves.store/2");
         expect(wrapper.find('[data-test="wave"]').exists()).toBe(false);
+    });
+
+    it("says so when it answers yours, with nothing to answer", async () => {
+        const { wrapper } = use(WaveOverlay);
+        hearWave({ id: "answer", from: MOM, back: true });
+        await nextTick();
+        expect(wrapper.text()).toContain("Mom waved back!");
+        expect(speakPhrase).toHaveBeenCalledWith("Mom waved back!");
+        expect(wrapper.find('[data-test="wave-back"]').exists()).toBe(false);
     });
 
     it("shows several one after another", () => {

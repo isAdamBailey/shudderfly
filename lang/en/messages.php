@@ -1199,6 +1199,7 @@ return [
     'waves.wave_aria' => 'Wave at :name',
     'waves.waved' => 'Wave sent!',
     'waves.waving' => ':name is waving at you!',
+    'waves.waved_back' => ':name waved back!',
     'waves.back' => 'Wave back',
     'waves.failed' => 'Your wave didn\'t go. Try again.',
     'whats_new.waves' => 'Tap the people at the top to see who\'s here right now, and wave at them! They see it wherever they are.',
@@ -1211,4 +1212,5 @@ return [
     'whats_new.small_waves' => 'When you wave at someone, the button says "Wave sent!" now, so you know it was your wave. And a wave at you is smaller, up in the corner, out of your way.',
     'whats_new.soda_pop' => 'Water in the Stomach has a new name: Drinks in the Stomach! Pee Buddy is called Tummy Buddy now, and can drink soda pop too. Water makes pee, but soda pop makes reflux. And when a game is over, tap Share my score to show your friends.',
     'whats_new.newest_holiday_books' => 'On the Books page, the holiday books and the month books now start with the newest ones!',
+    'whats_new.waved_back' => 'When you wave at someone and they wave back, it says they waved back now. And in Drinks in the Stomach, you can stop early and still share your score.',
 ];

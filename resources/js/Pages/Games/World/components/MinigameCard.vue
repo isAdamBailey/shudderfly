@@ -46,6 +46,7 @@ const score = ref(0);
 // Each go mounts the minigame afresh.
 const round = ref(0);
 
+const gameRef = ref(null);
 const panelRef = ref(null);
 const playRef = ref(null);
 const { trapKeydown } = useFocusTrap(panelRef);
@@ -92,6 +93,14 @@ onUnmounted(stopGameIntroSpeech);
 
 const cancel = () => emit("cancel");
 
+/** Out of the game: to the score, to share it, if the minigame exposes one
+ * so far (a long round is often left early), else back to the room. */
+function leave() {
+    const soFar = gameRef.value?.score;
+    if (soFar) kit.finish({ score: soFar });
+    else cancel();
+}
+
 /** A click on the dim backdrop closes it, but not mid-game, where a drag
  * that strays off the box is no reason to stop. */
 function onBackdrop() {
@@ -111,7 +120,7 @@ const puffAt = (puff) => ({
         aria-modal="true"
         :aria-labelledby="titleId"
         @click.self="onBackdrop"
-        @keydown.esc.prevent="cancel"
+        @keydown.esc.prevent="$event.repeat || leave()"
         @keydown="trapKeydown"
     >
         <div
@@ -129,7 +138,7 @@ const puffAt = (puff) => ({
                 v-if="phase === 'playing'"
                 class="minigame-box relative mt-3 flex-1 overflow-hidden rounded-xl"
             >
-                <component :is="game" :key="round" :kit="kit" />
+                <component :is="game" ref="gameRef" :key="round" :kit="kit" />
                 <TootPuff
                     v-for="puff in puffs"
                     :key="puff.id"
@@ -140,16 +149,13 @@ const puffAt = (puff) => ({
                     type="button"
                     class="minigame-close absolute right-2 top-10 h-12 w-12 rounded-full bg-black/40 text-2xl text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-theme-primary"
                     :aria-label="t('games.world.minigames.done')"
-                    @click="cancel"
+                    @click="leave"
                 >
                     <span aria-hidden="true">✕</span>
                 </button>
             </div>
 
-            <div
-                v-else
-                class="flex flex-1 flex-col items-center justify-center py-4"
-            >
+            <div v-else class="score-panel">
                 <div class="text-[clamp(3rem,14vmin,4.5rem)] leading-none">
                     <CastMember v-if="item.cast" :id="item.cast" :move="null" />
                     <span v-else aria-hidden="true">{{ item.emoji }}</span>
@@ -166,7 +172,7 @@ const puffAt = (puff) => ({
                 >
                     {{ item.line }}
                 </p>
-                <div class="mt-6 flex flex-col items-center gap-3">
+                <div class="score-actions">
                     <Button
                         ref="playRef"
                         type="button"

@@ -106,6 +106,7 @@ class WavesTest extends TestCase
             $this->assertSame([$this->waves($this->friend)], array_map('strval', $event->broadcastOn()));
             $this->assertSame([
                 'id' => $event->id,
+                'back' => false,
                 'from' => ['id' => $this->me->id, 'name' => 'Mom', 'avatar' => 'bigears-7'],
             ], $event->broadcastWith());
 
@@ -127,6 +128,40 @@ class WavesTest extends TestCase
         $this->travel(WaveController::EVERY_SECONDS + 1)->seconds();
         $this->actingAs($this->me)->postJson(route('waves.store', $this->friend))->assertNoContent();
         Event::assertDispatchedTimes(Waved::class, 4);
+    }
+
+    public function test_a_wave_answering_one_says_it_is_a_wave_back(): void
+    {
+        $backs = [];
+        Event::listen(Waved::class, function (Waved $event) use (&$backs) {
+            $backs[] = $event->broadcastWith()['back'];
+        });
+        $wave = fn (User $from, User $to) => $this->actingAs($from)->postJson(route('waves.store', $to))->assertNoContent();
+
+        $wave($this->me, $this->friend);
+        $wave($this->friend, $this->me);
+        $this->travel(WaveController::EVERY_SECONDS + 1)->seconds();
+        // Answered, so this one starts afresh, and is too old to answer later.
+        $wave($this->friend, $this->me);
+        $this->travel(WaveController::ANSWER_SECONDS + 1)->seconds();
+        $wave($this->me, $this->friend);
+
+        $this->assertSame([false, true, false, false], $backs);
+    }
+
+    public function test_an_answer_that_beats_the_request_is_a_wave_back(): void
+    {
+        $backs = [];
+        Event::listen(Waved::class, function (Waved $event) use (&$backs) {
+            $backs[] = $event->back;
+            if (count($backs) === 1) {
+                $this->actingAs($this->friend)->postJson(route('waves.store', $this->me))->assertNoContent();
+            }
+        });
+
+        $this->actingAs($this->me)->postJson(route('waves.store', $this->friend))->assertNoContent();
+
+        $this->assertSame([false, true], $backs);
     }
 
     public function test_a_wave_that_did_not_go_can_be_tried_again_at_once(): void

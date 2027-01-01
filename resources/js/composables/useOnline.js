@@ -59,7 +59,7 @@ let saidScene = false;
 let online = null;
 /** Ids waved at within WAVE_EVERY_MS. */
 const waved = reactive({});
-/** Waves still to show: [{ id, from: { id, name, avatar }, at }]. */
+/** Waves still to show: [{ id, from: { id, name, avatar }, back, text, at }]. */
 let waiting = [];
 /** Ids of waves other tabs have shown, the latest last. */
 let shownIds = [];
@@ -249,11 +249,15 @@ function lookedAt() {
     showNext();
 }
 
-function receive({ id, from } = {}) {
+function receive({ id, from, back } = {}) {
     if (!id || !from?.name) return;
     // Several from one person while nobody was looking are one wave.
     waiting = waiting.filter((w) => !sameId(w.from.id, from.id));
-    waiting.push({ id, from, at: Date.now() });
+    // One that answers yours says so, or it reads as if they'd waved first.
+    const text = t(back ? "waves.waved_back" : "waves.waving", {
+        name: from.name,
+    });
+    waiting.push({ id, from, back: !!back, text, at: Date.now() });
     showNext();
 }
 
@@ -275,7 +279,7 @@ function showNext() {
     // Queued behind anything being read, so a story isn't cut off. Not said
     // at all into a recording.
     if (!microphoneInUse()) {
-        speakPhrase(t("waves.waving", { name: next.from.name }));
+        speakPhrase(next.text);
     }
     hideTimer = setTimeout(() => dismissWave(next.id), WAVE_SHOWN_MS);
 }
