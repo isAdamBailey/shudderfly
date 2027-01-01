@@ -1,6 +1,7 @@
 import { radioModel } from "./antiqueRadio.js";
 import { armchairModel } from "./armchair.js";
 import { bathtubModel } from "./bathtub.js";
+import { bedModel } from "./bed.js";
 import { fridgeModel } from "./fridge.js";
 import { garageButtonModel } from "./garageButton.js";
 import { grandfatherClockModel } from "./grandfatherClock.js";
@@ -46,4 +47,5 @@ export const MODELS = {
     "garage-button": garageButtonModel,
     toolbox: toolboxModel,
     urinal: urinalModel,
+    bed: bedModel,
 };

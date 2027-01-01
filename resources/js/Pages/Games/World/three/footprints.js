@@ -44,4 +44,7 @@ export const FOOTPRINTS = {
     // The bathroom's wall-hung urinal (Drinks in the Stomach), its bowl's
     // rim the deepest of it: things thrown land on its flush valve.
     urinal: { w: 0.42, d: 0.36, top: 1 },
+    // The bedroom's bed (Sick in Bed), its head to the wall: things
+    // thrown land on the covers.
+    bed: { w: 1, d: 1.5, top: 0.48 },
 };

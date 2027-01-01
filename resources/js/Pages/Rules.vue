@@ -1,5 +1,6 @@
 <script setup>
 import { Head, usePage } from "@inertiajs/vue3";
+import { computed } from "vue";
 import AuthenticatedLayout from "@/Layouts/AuthenticatedLayout.vue";
 import SpeakButton from "@/Components/SpeakButton.vue";
 import { useSpeechSynthesis } from "@/composables/useSpeechSynthesis";
@@ -9,11 +10,11 @@ defineProps({
     appName: { type: String, default: "" },
     whatsNew: { type: Array, default: () => [] },
 });
-const name = "Colin";
 
 const { t } = useTranslations();
 const { speak, speaking } = useSpeechSynthesis();
 const page = usePage();
+const name = computed(() => page.props.childName);
 
 function formatDate(date) {
     return new Date(`${date}T12:00:00`).toLocaleDateString(

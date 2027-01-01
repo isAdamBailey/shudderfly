@@ -27,7 +27,9 @@ import { own } from "@/utils/object";
  * - reducedMotion: a ref, true when motion should be kept down.
  * - finish({ score }): the round is over. The host shows the score (in
  *   the minigame's own `<name>_score` words) and offers another go, which
- *   mounts the minigame afresh.
+ *   mounts the minigame afresh. A minigame that isn't about a number (its
+ *   item's `score` is null) also gives `words`, shown and said in place of
+ *   the score; its `score` still goes with a share.
  * One with a long round also exposes its `score` so far (defineExpose), so
  * leaving early gives that score, to share, rather than losing it.
  * Escape closes the host; the minigame needn't handle it.
@@ -38,6 +40,7 @@ const MINIGAMES = {
     "butts-not-working": () => import("./ButtsNotWorking/ButtsNotWorking.vue"),
     "water-in-the-stomach": () =>
         import("./WaterInTheStomach/WaterInTheStomach.vue"),
+    "sick-in-bed": () => import("./SickInBed/SickInBed.vue"),
 };
 
 export const MINIGAME_NAMES = Object.keys(MINIGAMES);

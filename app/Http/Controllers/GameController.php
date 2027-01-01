@@ -245,7 +245,7 @@ class GameController extends Controller
     }
 
     /** Shares a score to the chat: a world minigame, or a game that plays in
-     * its house. The `m:` marker is a link back to the launcher (index()).
+     * its house. Its name is marked as a link back to the launcher (index()).
      * Older messages still carry `g:<slug>`, which links to the same spot. */
     public function shareScore(string $game, Request $request): RedirectResponse
     {
@@ -275,11 +275,9 @@ class GameController extends Controller
             $taggedUser = User::select('id', 'name')->find($taggedUserIds[0]);
         }
 
-        $shareMessage = __('messages.game_score_shared', [
-            'game' => $gameName,
-            'score' => $validated['score'],
-        ]);
-        $shareMessage .= "\u{E000}m:{$game}\u{E000}";
+        $link = GameShareMessage::gameLink($game, $gameName);
+        $shareMessage = ($inMinigames ? GamesWorld::minigameShared($game, (int) $validated['score'], $link) : null)
+            ?? __('messages.game_score_shared', ['game' => $link, 'score' => $validated['score']]);
         if ($taggedUser) {
             $shareMessage = $shareMessage.' @'.$taggedUser->name;
         }

@@ -51,7 +51,7 @@ class WhatsNewTest extends TestCase
                 ->component('Rules')
                 ->has('whatsNew', count(WhatsNew::ENTRIES))
                 ->where('whatsNew.0.date', WhatsNew::ENTRIES[0]['date'])
-                ->where('whatsNew.0.text', __('messages.'.WhatsNew::ENTRIES[0]['key'], [], 'es'))
+                ->where('whatsNew.0.text', __('messages.'.WhatsNew::ENTRIES[0]['key'], ['name' => config('app.child_name')], 'es'))
             );
     }
 }

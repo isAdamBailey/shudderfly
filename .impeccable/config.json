@@ -17,6 +17,15 @@
         "value": "text-indigo-600",
         "createdAt": "2026-11-02T23:23:33.687Z",
         "reason": "Shudderfly DESIGN.md defines Storybook Indigo (#4f46e5) for music headings"
+      },
+      {
+        "rule": "side-tab",
+        "value": "*",
+        "files": [
+          "resources/js/Pages/Games/World/minigames/SickInBed/SickInBed.vue"
+        ],
+        "createdAt": "2027-01-01T19:54:09.834Z",
+        "reason": "Claude decided: the shape is the folded edge of a drawn blanket in a bed illustration, not a UI card accent"
       }
     ]
   }

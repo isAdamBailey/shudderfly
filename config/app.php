@@ -113,6 +113,18 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Child's Name
+    |--------------------------------------------------------------------------
+    |
+    | Who this site is for: named on the Rules page, and the one to look after
+    | in the Sick in Bed minigame (whose words say "he"). Set it per environment, never in the code.
+    |
+    */
+
+    'child_name' => env('CHILD_NAME') ?: 'Buddy',
+
+    /*
+    |--------------------------------------------------------------------------
     | Local Timezone
     |--------------------------------------------------------------------------
     |

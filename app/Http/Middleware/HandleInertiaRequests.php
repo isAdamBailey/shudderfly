@@ -110,6 +110,7 @@ class HandleInertiaRequests extends Middleware
             },
             'settings' => $settings,
             'theme' => self::getCurrentTheme(),
+            'childName' => config('app.child_name'),
             'locale' => app()->getLocale(),
             // POST /ai-voice is for signed-in users only, so guests get no
             // gate and speak with the device voice. The voices anyone may

@@ -29,7 +29,8 @@ defineOptions({ pausesWorld: true });
 const props = defineProps({
     // The `minigame` interactable: its `minigame` name, `label`, `line`
     // (how to play), `score` (the words the score is given in, with a
-    // `:score`) and look (`emoji` or `cast`).
+    // `:score`, or null for one that
+    // gives its own words) and look (`emoji` or `cast`).
     item: { type: Object, required: true },
 });
 
@@ -43,6 +44,8 @@ const titleId = `minigame-title-${props.item.id}`;
 // "intro", then "playing", then "done"; another go goes back to "playing".
 const phase = ref("intro");
 const score = ref(0);
+// How it went, as shown and said at the end.
+const outcome = ref("");
 // Each go mounts the minigame afresh.
 const round = ref(0);
 
@@ -64,9 +67,10 @@ const kit = {
     reducedMotion: computed(() => motion.value === "reduce"),
     finish(result) {
         score.value = result.score;
+        outcome.value =
+            result.words ?? t(props.item.score, { score: result.score });
         phase.value = "done";
-        const words = t(props.item.score, { score: result.score });
-        speakGameIntro(words);
+        speakGameIntro(outcome.value);
         focusButton();
     },
 };
@@ -164,7 +168,7 @@ const puffAt = (puff) => ({
                     v-if="phase === 'done'"
                     class="minigame-score mt-3 font-heading text-[clamp(1.2rem,4.5vmin,1.7rem)] font-black text-theme-book-title"
                 >
-                    {{ t(item.score, { score }) }}
+                    {{ outcome }}
                 </p>
                 <p
                     v-else

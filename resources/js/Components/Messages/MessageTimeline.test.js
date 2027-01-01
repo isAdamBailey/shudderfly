@@ -422,6 +422,37 @@ describe("MessageTimeline", () => {
             expect(link.text()).toBe("Toot Catch");
         });
 
+        it.each([
+            ["I scored 9 in ", "!"],
+            ["¡Saqué 9 en ", "!"],
+            ["I made Robin smile in ", "! @Bob"],
+        ])(
+            "links the game a share names, whatever its words",
+            (before, after) => {
+                const wrapper = mount(MessageTimeline, {
+                    props: {
+                        messages: [
+                            {
+                                id: 905,
+                                message: `${before}\uE000m:toot-catch\uE000Toot <b>\uE000${after}`,
+                                created_at: new Date().toISOString(),
+                                user: { id: 1, name: "Alice" },
+                            },
+                        ],
+                        users: [],
+                    },
+                });
+
+                expect(wrapper.text()).not.toMatch(/\uE000/);
+                expect(wrapper.text()).toContain(`${before}Toot <b>!`);
+                const link = wrapper.find(
+                    'a[href="/games?minigame=toot-catch"]'
+                );
+                expect(link.text()).toBe("Toot <b>");
+                expect(link.find("b").exists()).toBe(false);
+            }
+        );
+
         it("does not strip controller emoji outside score-share messages", () => {
             const wrapper = mount(MessageTimeline, {
                 props: {

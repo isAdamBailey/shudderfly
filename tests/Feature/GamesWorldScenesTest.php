@@ -361,10 +361,14 @@ class GamesWorldScenesTest extends TestCase
                 $this->assertSame('room', $scene['kind'], $where);
                 $this->assertContains($item['minigame'], GamesWorld::MINIGAMES, $where);
                 $this->assertArrayHasKey('line', $item, $where);
+                $found++;
+                // One with no score ends on words of its own.
+                if ($item['score'] === null) {
+                    continue;
+                }
                 // Its card gives the score in its own words, translated.
                 $this->assertTrue(Lang::has($item['score']), $where);
                 $this->assertStringContainsString(':score', __($item['score']), $where);
-                $found++;
             }
         }
         $this->assertGreaterThan(0, $found);
@@ -487,6 +491,20 @@ class GamesWorldScenesTest extends TestCase
         $this->assertArrayNotHasKey('wall', $urinal);
         $this->assertLessThan(300, abs($toilet['x'] - $urinal['x']));
         $this->assertSame(['scene' => 'house.bathroom', 'spot' => 'water-in-the-stomach'], GamesWorld::whereIs('minigame', 'water-in-the-stomach'));
+    }
+
+    public function test_the_bedroom_has_sick_in_bed_in_the_bed(): void
+    {
+        config(['app.child_name' => 'Robin']);
+        $bed = collect(GamesWorld::scenes()['house.bedroom']['interactables'])->firstWhere('minigame', 'sick-in-bed');
+
+        $this->assertSame('minigame', $bed['type']);
+        $this->assertSame('Robin Is Sick', $bed['label']);
+        $this->assertStringStartsWith('Robin is in bed', $bed['line']);
+        $this->assertSame('bed', $bed['model']);
+        // There's no losing, and no points.
+        $this->assertNull($bed['score']);
+        $this->assertSame(['scene' => 'house.bedroom', 'spot' => 'sick-in-bed'], GamesWorld::whereIs('minigame', 'sick-in-bed'));
     }
 
     public function test_gusters_house_is_no_wider_than_the_frame_with_one_switch_for_both_lamps(): void
