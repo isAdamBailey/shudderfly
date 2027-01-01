@@ -4,11 +4,12 @@ import Checkbox from "@/Components/Checkbox.vue";
 import InputError from "@/Components/InputError.vue";
 import InputLabel from "@/Components/InputLabel.vue";
 import SecondaryButton from "@/Components/SecondaryButton.vue";
+import StepForm from "@/Components/StepForm.vue";
 import TextInput from "@/Components/TextInput.vue";
 import VoiceAudition from "@/Components/AddedVoices/VoiceAudition.vue";
 import VoiceSampleInput from "@/Components/AddedVoices/VoiceSampleInput.vue";
 import { useTranslations } from "@/composables/useTranslations";
-import { computed, nextTick, onMounted, ref, watch } from "vue";
+import { computed, ref, watch } from "vue";
 
 /**
  * Adding a voice, or replacing a voice's sample, in five steps. The first two
@@ -53,6 +54,15 @@ const step = computed(() => {
     if (voice.value?.status !== "ready") return 3;
     return listened.value ? 5 : 4;
 });
+const steps = computed(() =>
+    STEPS.map((id) => ({
+        id,
+        label: t(`ai_voice.added.step_${id}`),
+        heading: t(`ai_voice.added.heading_${id}`),
+        // Both kept while going between them, so nothing is lost.
+        keep: !!draftStep.value && ["name", "sample"].includes(id),
+    }))
+);
 const failed = computed(() => voice.value?.status === "failed");
 
 function nameError() {
@@ -162,85 +172,27 @@ watch(
     (gone) => gone && emit("close"),
     { immediate: true }
 );
-
-const root = ref(null);
-const heading = ref(null);
-
-onMounted(() => heading.value.focus());
-
-// Follows the steps, unless the admin has gone to do something else.
-watch(step, async () => {
-    const active = document.activeElement;
-    if (active !== document.body && !root.value.contains(active)) return;
-    await nextTick();
-    heading.value?.focus();
-});
 </script>
 
 <template>
-    <section
-        ref="root"
-        class="rounded-md border border-gray-300 p-4 dark:border-gray-600 sm:p-6"
-        aria-labelledby="voice-walkthrough-step"
+    <StepForm
+        :steps="steps"
+        :step="step"
+        :label="t('ai_voice.added.steps')"
+        :position="t('ai_voice.added.step_of', { step, total: STEPS.length })"
+        :error="errors.general"
     >
-        <ol
-            class="flex flex-wrap gap-x-4 gap-y-2 text-sm"
-            :aria-label="t('ai_voice.added.steps')"
-        >
-            <li
-                v-for="(id, index) in STEPS"
-                :key="id"
-                :aria-current="index + 1 === step ? 'step' : undefined"
-                :class="[
-                    'flex items-center gap-2',
-                    index + 1 === step
-                        ? 'font-semibold text-gray-900 dark:text-gray-100'
-                        : 'text-gray-600 dark:text-gray-400',
-                ]"
+        <template #subheading>
+            <p
+                v-if="voice"
+                class="break-words text-gray-700 dark:text-gray-300"
             >
-                <span
-                    :class="[
-                        'flex h-6 w-6 items-center justify-center rounded-full text-xs font-semibold',
-                        index + 1 <= step
-                            ? 'bg-indigo-600 text-white'
-                            : 'bg-gray-200 text-gray-700 dark:bg-gray-700 dark:text-gray-200',
-                    ]"
-                    aria-hidden="true"
-                >
-                    {{ index + 1 }}
-                </span>
-                {{ t(`ai_voice.added.step_${id}`) }}
-            </li>
-        </ol>
+                {{ voice.name }}
+            </p>
+        </template>
 
-        <h4
-            id="voice-walkthrough-step"
-            ref="heading"
-            tabindex="-1"
-            class="mt-6 text-lg font-semibold text-gray-900 focus:outline-none dark:text-gray-100"
-        >
-            <span class="sr-only">
-                {{
-                    t("ai_voice.added.step_of", {
-                        step,
-                        total: STEPS.length,
-                    })
-                }}
-            </span>
-            {{ t(`ai_voice.added.heading_${STEPS[step - 1]}`) }}
-        </h4>
-        <p v-if="voice" class="break-words text-gray-700 dark:text-gray-300">
-            {{ voice.name }}
-        </p>
-
-        <!-- Both kept while going between them, so nothing is lost. -->
-        <template v-if="draftStep">
-            <form
-                v-show="step === 1"
-                class="mt-4 space-y-4"
-                novalidate
-                @submit.prevent="toSample"
-            >
+        <template #name>
+            <form class="space-y-4" novalidate @submit.prevent="toSample">
                 <div v-if="!key">
                     <InputLabel
                         for="added-voice-name"
@@ -297,8 +249,10 @@ watch(step, async () => {
                     </SecondaryButton>
                 </div>
             </form>
+        </template>
 
-            <div v-show="step === 2" class="mt-4 space-y-4">
+        <template #sample>
+            <div class="space-y-4">
                 <VoiceSampleInput
                     ref="sampleInput"
                     :limits="limits"
@@ -326,100 +280,106 @@ watch(step, async () => {
             </div>
         </template>
 
-        <div v-else-if="step === 3" class="mt-4 space-y-4">
-            <template v-if="failed">
-                <InputError :message="voice.failure" role="alert" />
+        <template #making>
+            <div class="space-y-4">
+                <template v-if="failed">
+                    <InputError :message="voice.failure" role="alert" />
+                    <div class="flex flex-wrap gap-3">
+                        <Button type="button" :disabled="busy" @click="retry">
+                            {{ t("ai_voice.added.retry") }}
+                        </Button>
+                        <SecondaryButton :disabled="busy" @click="redo">
+                            {{ t("ai_voice.added.redo") }}
+                        </SecondaryButton>
+                        <SecondaryButton @click="emit('close')">
+                            {{ t("common.close") }}
+                        </SecondaryButton>
+                    </div>
+                </template>
+                <template v-else>
+                    <p
+                        role="status"
+                        class="flex items-center gap-2 text-gray-800 dark:text-gray-200"
+                    >
+                        <i
+                            class="ri-loader-4-line animate-spin text-lg motion-reduce:animate-none"
+                            aria-hidden="true"
+                        ></i>
+                        {{ t("ai_voice.added.making_help") }}
+                    </p>
+                    <div class="flex flex-wrap gap-3">
+                        <Button
+                            v-if="voice?.canRetry"
+                            type="button"
+                            :disabled="busy"
+                            @click="retry"
+                        >
+                            {{ t("ai_voice.added.retry") }}
+                        </Button>
+                        <SecondaryButton @click="emit('close')">
+                            {{ t("common.close") }}
+                        </SecondaryButton>
+                    </div>
+                </template>
+            </div>
+        </template>
+
+        <template #listen>
+            <div class="space-y-4">
+                <p class="text-sm text-gray-700 dark:text-gray-300">
+                    {{ t("ai_voice.added.listen_help") }}
+                </p>
+                <VoiceAudition
+                    :audio="voice.audio.pending ?? voice.audio.live"
+                />
                 <div class="flex flex-wrap gap-3">
-                    <Button type="button" :disabled="busy" @click="retry">
-                        {{ t("ai_voice.added.retry") }}
+                    <Button type="button" @click="listened = true">
+                        {{ t("ai_voice.added.next") }}
                     </Button>
                     <SecondaryButton :disabled="busy" @click="redo">
                         {{ t("ai_voice.added.redo") }}
                     </SecondaryButton>
-                    <SecondaryButton @click="emit('close')">
-                        {{ t("common.close") }}
-                    </SecondaryButton>
                 </div>
-            </template>
-            <template v-else>
-                <p
-                    role="status"
-                    class="flex items-center gap-2 text-gray-800 dark:text-gray-200"
-                >
-                    <i
-                        class="ri-loader-4-line animate-spin text-lg motion-reduce:animate-none"
-                        aria-hidden="true"
-                    ></i>
-                    {{ t("ai_voice.added.making_help") }}
+            </div>
+        </template>
+
+        <template #offer>
+            <div class="space-y-4">
+                <p class="text-sm text-gray-700 dark:text-gray-300">
+                    {{
+                        voice.replacement
+                            ? t("ai_voice.added.accept_help")
+                            : t("ai_voice.added.offer_help")
+                    }}
                 </p>
                 <div class="flex flex-wrap gap-3">
                     <Button
-                        v-if="voice?.canRetry"
+                        v-if="voice.replacement"
                         type="button"
                         :disabled="busy"
-                        @click="retry"
+                        @click="accept"
                     >
-                        {{ t("ai_voice.added.retry") }}
+                        {{ t("ai_voice.added.accept") }}
                     </Button>
+                    <Button
+                        v-else-if="!voice.offered"
+                        type="button"
+                        :disabled="busy"
+                        @click="offer"
+                    >
+                        {{ t("ai_voice.added.offer") }}
+                    </Button>
+                    <SecondaryButton @click="listened = false">
+                        {{ t("ai_voice.added.listen_again") }}
+                    </SecondaryButton>
+                    <SecondaryButton :disabled="busy" @click="redo">
+                        {{ t("ai_voice.added.redo") }}
+                    </SecondaryButton>
                     <SecondaryButton @click="emit('close')">
-                        {{ t("common.close") }}
+                        {{ t("ai_voice.added.not_yet") }}
                     </SecondaryButton>
                 </div>
-            </template>
-        </div>
-
-        <div v-else-if="step === 4" class="mt-4 space-y-4">
-            <p class="text-sm text-gray-700 dark:text-gray-300">
-                {{ t("ai_voice.added.listen_help") }}
-            </p>
-            <VoiceAudition :audio="voice.audio.pending ?? voice.audio.live" />
-            <div class="flex flex-wrap gap-3">
-                <Button type="button" @click="listened = true">
-                    {{ t("ai_voice.added.next") }}
-                </Button>
-                <SecondaryButton :disabled="busy" @click="redo">
-                    {{ t("ai_voice.added.redo") }}
-                </SecondaryButton>
             </div>
-        </div>
-
-        <div v-else class="mt-4 space-y-4">
-            <p class="text-sm text-gray-700 dark:text-gray-300">
-                {{
-                    voice.replacement
-                        ? t("ai_voice.added.accept_help")
-                        : t("ai_voice.added.offer_help")
-                }}
-            </p>
-            <div class="flex flex-wrap gap-3">
-                <Button
-                    v-if="voice.replacement"
-                    type="button"
-                    :disabled="busy"
-                    @click="accept"
-                >
-                    {{ t("ai_voice.added.accept") }}
-                </Button>
-                <Button
-                    v-else-if="!voice.offered"
-                    type="button"
-                    :disabled="busy"
-                    @click="offer"
-                >
-                    {{ t("ai_voice.added.offer") }}
-                </Button>
-                <SecondaryButton @click="listened = false">
-                    {{ t("ai_voice.added.listen_again") }}
-                </SecondaryButton>
-                <SecondaryButton :disabled="busy" @click="redo">
-                    {{ t("ai_voice.added.redo") }}
-                </SecondaryButton>
-                <SecondaryButton @click="emit('close')">
-                    {{ t("ai_voice.added.not_yet") }}
-                </SecondaryButton>
-            </div>
-        </div>
-
-        <InputError class="mt-4" :message="errors.general" role="alert" />
-    </section>
+        </template>
+    </StepForm>
 </template>
