@@ -1239,4 +1239,5 @@ return [
     'games.world.stage_lanes_aria_guster' => ':title : fais glisser Guster le long de la rue, ou utilise les flèches gauche et droite pour avancer en rebondissant et haut et bas pour traverser la rue',
     'games.world.actions_open_guster' => 'Actions de Guster',
     'whats_new.be_guster' => 'Choisis Guster comme avatar et tu seras Guster dans le monde des jeux ! Il avance en rebondissant, se dandine et pète avec ses propres sons, et tout le monde te voit en Guster.',
+    'whats_new.see_everyone' => 'Tes amis ne disparaissent plus quand tu arrives dans le monde des jeux, même s\'ils sont occupés à autre chose.',
 ];

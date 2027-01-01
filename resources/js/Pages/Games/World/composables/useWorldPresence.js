@@ -18,6 +18,9 @@ export const CROWD = 8;
 // Someone walking sends a move every MOVE_EVERY_MS. Heard nothing for this
 // long, they've stopped (their tab hid before the stop went out).
 const STALE_MS = 5000;
+// Someone arriving is told where you are even by a hidden tab, but only this
+// long after: another tab of yours, in use, answers first.
+export const HIDDEN_ANSWER_MS = 1000;
 // Nobody stands further from the start of a scene than this.
 const POSITION_LIMIT = 100000;
 // A radio tuned again and again sends no more often than this, the last
@@ -195,6 +198,8 @@ export function useWorldPresence({
     let lastSent = null;
     let lastSentAt = -Infinity;
     let moveTimer = null;
+    // A hidden tab's answer to someone arriving, waiting (sayWhere).
+    let answerTimer = null;
     // Whether you've walked since the last whisper.
     let walked = false;
     // Whether you tuned the radio last in this scene (so you're the one to
@@ -260,12 +265,20 @@ export function useWorldPresence({
             joined = true;
             if (sceneId) joinScene();
         });
+        document.addEventListener("visibilitychange", tabBack);
+    }
+
+    /** The tab is showing again: where you are, if that changed while it was
+     * hidden. */
+    function tabBack() {
+        if (!document.hidden && current) move(current);
     }
 
     function leave() {
         cancelWait?.();
         cancelWait = null;
         joined = false;
+        document.removeEventListener("visibilitychange", tabBack);
         leaveScene();
         current = null;
         if (enabled) online.setPlace(null);
@@ -292,8 +305,10 @@ export function useWorldPresence({
                 .here((here) => {
                     sceneMembers.value = here;
                     sceneReady = true;
-                    // Here, so everyone already in sees where.
-                    if (current) {
+                    // Here, so everyone already in sees where. A hidden tab
+                    // says so once it's shown (tabBack): another tab of
+                    // yours may be here already, somewhere else.
+                    if (current && !document.hidden) {
                         send("place", place(current), {
                             ...current,
                             facing: 1,
@@ -308,7 +323,7 @@ export function useWorldPresence({
                     ];
                     // Someone new: they don't know where you are yet,
                     // or what's on the radio you tuned.
-                    if (current) send("move", current);
+                    sayWhere();
                     tellRadio();
                 })
                 .leaving((member) => {
@@ -317,9 +332,7 @@ export function useWorldPresence({
                     forget(member.id);
                     // Room again: everyone says where they are once more,
                     // as nobody did while it was crowded.
-                    if (wasCrowded && !crowded() && current) {
-                        send("move", current);
-                    }
+                    if (wasCrowded && !crowded()) sayWhere();
                 })
                 .error((error) => {
                     console.warn("Not let into the Games World scene:", error);
@@ -346,6 +359,7 @@ export function useWorldPresence({
     function leaveScene() {
         clearTimeout(moveTimer);
         moveTimer = null;
+        clearTimeout(answerTimer);
         sendRadio.cancel();
         sendNotes.cancel();
         clearTimeout(gestureTimer);
@@ -379,8 +393,10 @@ export function useWorldPresence({
      * sent it, so a payload can't speak for someone else. */
     function hear(meta, data, isPlace) {
         const id = meta?.user_id;
+        // Another tab of yours has said where you are.
+        if (sameId(id, me)) return clearTimeout(answerTimer);
         const member = sceneMembers.value.find((m) => sameId(m.id, id));
-        if (!member || sameId(id, me)) return;
+        if (!member) return;
         const position = readPosition(data, { place: isPlace });
         if (!position) return;
         positions.value = { ...positions.value, [member.id]: position };
@@ -480,10 +496,12 @@ export function useWorldPresence({
     // sends nothing: whoever arrives is told on `joining`.
     const crowded = () => sceneMembers.value.length >= CROWD;
 
-    const canWhisper = () =>
-        sceneReady && !document.hidden && sceneMembers.value.length > 1;
-    // A crowd hears no more moves; a radio is one whisper a tune.
-    const canSend = () => canWhisper() && !crowded();
+    const notAlone = () => sceneReady && sceneMembers.value.length > 1;
+    const canWhisper = () => notAlone() && !document.hidden;
+    // A crowd hears no more of where you are; a radio is one whisper a tune.
+    const canSend = () => notAlone() && !crowded();
+    // A hidden tab keeps its moves to itself.
+    const canMove = () => canSend() && !document.hidden;
 
     /** Whispers `data`; `heard` is what others now think of you (a place
      * says nothing of facing or moving, so they take 1 and 0). */
@@ -495,6 +513,16 @@ export function useWorldPresence({
         walked = false;
     }
 
+    /** Says where you are to someone who doesn't know. A hidden tab does too,
+     * or they wouldn't see you there, unless another tab of yours has by
+     * then. */
+    function sayWhere() {
+        const say = () => current && send("move", current);
+        clearTimeout(answerTimer);
+        if (document.hidden) answerTimer = setTimeout(say, HIDDEN_ANSWER_MS);
+        else say();
+    }
+
     /** Where you are now, `{ x, z, lane, facing, moving }` in the scene's own
      * whole units, whenever it changes. It goes out under the rate rules
      * above: a change waits for the next MOVE_EVERY_MS, and only a stop goes
@@ -503,7 +531,7 @@ export function useWorldPresence({
         if (!enabled) return;
         current = state;
         if (state.moving) walked = true;
-        if (!canSend()) return;
+        if (!canMove()) return;
         if (lastSent?.moving && !state.moving) {
             clearTimeout(moveTimer);
             flushMove();
@@ -517,7 +545,7 @@ export function useWorldPresence({
 
     function flushMove() {
         moveTimer = null;
-        if (!current) return;
+        if (!current || !canMove()) return;
         // A walk that ended short of MOVE_MIN_PX still ends somewhere else.
         const stoppedElsewhere =
             walked &&

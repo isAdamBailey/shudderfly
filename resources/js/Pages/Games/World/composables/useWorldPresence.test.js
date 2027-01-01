@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ref } from "vue";
 import {
+    HIDDEN_ANSWER_MS,
     NOTE_BATCH,
     NOTE_CROWD,
     NOTES_PER_SECOND,
@@ -203,6 +204,80 @@ describe("useWorldPresence on the street", () => {
         vi.runAllTimers();
 
         expect(moves(road)).toEqual([]);
+    });
+
+    /** Hides or shows the tab. */
+    const show = (shown) => {
+        hidden = !shown;
+        document.dispatchEvent(new Event("visibilitychange"));
+    };
+
+    it("tells someone who arrives where you are, even from a hidden tab", () => {
+        const { road } = onTheRoad([ME]);
+        show(false);
+
+        road.handlers.joining(FRIEND);
+        vi.advanceTimersByTime(HIDDEN_ANSWER_MS);
+
+        expect(road.whisper.mock.calls).toEqual([["move", standing]]);
+    });
+
+    it("leaves the answer to another tab of yours that has given it", () => {
+        const { road } = onTheRoad([ME]);
+        show(false);
+
+        road.handlers.joining(FRIEND);
+        road.handlers.whispers.move(
+            { ...standing, x: 900 },
+            { user_id: String(ME.id) }
+        );
+        vi.runAllTimers();
+
+        expect(road.whisper).not.toHaveBeenCalled();
+    });
+
+    it("says where you are on arriving in a hidden tab once it's shown", () => {
+        hidden = true;
+        const { road } = onTheRoad();
+        vi.runAllTimers();
+        expect(road.whisper).not.toHaveBeenCalled();
+
+        show(true);
+
+        expect(road.whisper.mock.calls).toEqual([["move", standing]]);
+    });
+
+    it("answers nobody in a scene you've left", () => {
+        const { presence, road } = onTheRoad([ME]);
+        show(false);
+        road.handlers.joining(FRIEND);
+
+        presence.leave();
+        vi.runAllTimers();
+
+        expect(road.whisper).not.toHaveBeenCalled();
+    });
+
+    it("says where you stopped once a hidden tab comes back, if it's news", () => {
+        const { presence, road } = onTheRoad();
+        vi.advanceTimersByTime(2000);
+        presence.move({ ...standing, x: 400, moving: 1 });
+        road.whisper.mockClear();
+
+        show(false);
+        presence.move({ ...standing, x: 430, moving: 0 });
+        vi.runAllTimers();
+        expect(road.whisper).not.toHaveBeenCalled();
+
+        show(true);
+        expect(moves(road)).toEqual([["move", { ...standing, x: 430 }]]);
+
+        // Nothing new the next time, and nothing at all once you've gone.
+        show(false);
+        show(true);
+        presence.leave();
+        show(true);
+        expect(road.whisper).toHaveBeenCalledOnce();
     });
 
     it("keeps a move under 80px or 2 seconds to itself", () => {

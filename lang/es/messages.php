@@ -1239,4 +1239,5 @@ return [
     'games.world.stage_lanes_aria_guster' => ':title: arrastra a Guster por la calle o usa las flechas izquierda y derecha para avanzar a saltitos y arriba y abajo para cruzar la calle',
     'games.world.actions_open_guster' => 'Acciones de Guster',
     'whats_new.be_guster' => '¡Elige a Guster como avatar y serás Guster en el mundo de los juegos! Va dando saltitos, se menea y se tira pedos con sus propios sonidos, y todos te ven como él.',
+    'whats_new.see_everyone' => 'Tus amigos ya no desaparecen cuando llegas al mundo de los juegos, aunque estén ocupados con otra cosa.',
 ];
