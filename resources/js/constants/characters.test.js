@@ -4,7 +4,14 @@ import {
     CAST_MOVE_DATA,
     castMovesCss,
 } from "@/Components/Games/Cast/castMoveData.js";
-import { CAST, CAST_MOVES, castInDom, TOOT_FOODS } from "./characters.js";
+import { AVATARS } from "./avatars.js";
+import {
+    avatarCast,
+    CAST,
+    CAST_MOVES,
+    castInDom,
+    TOOT_FOODS,
+} from "./characters.js";
 
 const read = (path) => readFileSync(`${process.cwd()}/${path}`, "utf8");
 
@@ -94,5 +101,32 @@ describe("the cast registry", () => {
         expect(castInDom("toilet")).toBe(false);
         expect(castInDom("constructor")).toBe(false);
         expect(castInDom(undefined)).toBe(false);
+    });
+
+    it("lets you be the Butt or Guster, and the Butt by default", () => {
+        expect(avatarCast("butt")).toBe("butt");
+        expect(avatarCast("guster")).toBe("guster");
+        // None, an old face, a character you can't be, and a stray name.
+        for (const avatar of [
+            null,
+            undefined,
+            "bigears-7",
+            "toilet",
+            "constructor",
+        ]) {
+            expect(avatarCast(avatar), String(avatar)).toBe("butt");
+        }
+    });
+
+    it("gives everyone you can be a way about, a wiggle and a toot", () => {
+        for (const { moves, travel, tootPitch } of AVATARS.map(
+            (id) => CAST[id]
+        )) {
+            expect(travel).toBeDefined();
+            expect(moves).toEqual(
+                expect.arrayContaining([travel, "wiggle", "toot"])
+            );
+            expect(tootPitch).toBeDefined();
+        }
     });
 });

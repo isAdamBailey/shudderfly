@@ -3,7 +3,7 @@ import { usePage } from "@inertiajs/vue3";
 import axios from "axios";
 import CastMember from "@/Components/Games/Cast/CastMember.vue";
 import TootPuff from "@/Components/Games/Cast/TootPuff.vue";
-import { castInDom } from "@/constants/characters.js";
+import { CAST, castInDom } from "@/constants/characters.js";
 import { useDarkMode } from "@/composables/useDarkMode";
 import { useToot } from "@/composables/useToot";
 import { useTranslations } from "@/composables/useTranslations";
@@ -34,7 +34,7 @@ import {
     worldToScreen,
 } from "../composables/projection.js";
 import { fromView, toView, wallTurned } from "../composables/views.js";
-import { bobLift, useOthers } from "../composables/useGamesWorld.js";
+import { travelLift, useOthers } from "../composables/useGamesWorld.js";
 import {
     arrivalSpot,
     arrivalWall,
@@ -212,6 +212,10 @@ const room = useRoom(props.scene, {
 });
 const { butt } = room;
 
+// Who you are here (avatarCast()): "the Butt" throughout is whoever that is,
+// drawn and heard as them.
+const { cast } = props.stage;
+
 // --- Stairs ------------------------------------------------------------------
 
 // A staircase's arrow badge across (.stairs-arrow).
@@ -349,7 +353,7 @@ function framed() {
 }
 
 // The walking bob, as height above the floor, as on the road.
-const bob = computed(() => bobLift(butt.bob));
+const bob = computed(() => travelLift(cast, butt.bob));
 
 /** How high the Butt is off the floor: its walking bob, or how far up (or
  * down) the stairs it's climbed. */
@@ -527,6 +531,7 @@ onMounted(() => {
     graph = createRoomScene(renderer.three, renderer.kit, {
         room: props.scene,
         butt,
+        cast,
         theme: page.props.theme,
         night: dark.value,
         exitWord: t("games.world.exit_sign"),
@@ -1419,7 +1424,7 @@ function activateNearest() {
 
 function onToot(atId) {
     const spot = buttSpot();
-    if (spot) tootAt("butt", { x: spot.x, y: spot.y - spot.size / 2 });
+    if (spot) tootAt(cast, { x: spot.x, y: spot.y - spot.size / 2 });
     graph?.animateButt("toot");
     props.stage.gesture?.("toot", atId);
 }
@@ -1429,12 +1434,12 @@ function onWiggle(atId) {
     props.stage.gesture?.("wiggle", atId);
 }
 
-/** Someone here tooted or wiggled: it plays on their butt. */
+/** Someone here tooted or wiggled: it plays on them. */
 function hearGesture(id, kind) {
     if (kind === "toot") {
         const other = visitors.others.find((person) => sameId(person.id, id));
         const spot = other && seen(other) && buttSpotAt(other);
-        if (spot) tootAt("butt", { x: spot.x, y: spot.y - spot.size / 2 });
+        if (spot) tootAt(other.cast, { x: spot.x, y: spot.y - spot.size / 2 });
     }
     graph?.playOther(id, kind);
 }
@@ -1687,7 +1692,7 @@ defineExpose({
             <FollowBox
                 class="butt"
                 role="img"
-                :aria-label="t('games.world.butt_aria')"
+                :aria-label="t(CAST[cast].nameKey)"
                 :at="buttSpot"
                 @pointerdown.prevent="onButtPointerDown"
             />

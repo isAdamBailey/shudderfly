@@ -38,9 +38,10 @@ beforeEach(() => {
 });
 afterEach(() => spy.mockRestore());
 
-function build(theme = "", { onSound } = {}) {
+function build(theme = "", { onSound, cast } = {}) {
     const kit = createCastKit(THREE, { createCanvas, onSound });
     const road = createRoadScene(THREE, kit, {
+        cast,
         theme: worldTheme(theme),
         landmarks,
         idlers,
@@ -219,6 +220,22 @@ describe("the road's scene graph", () => {
             0.1
         );
         expect(leg.position.x).toBeCloseTo(planted);
+    });
+
+    it("bounces Guster along, and only slides him under reduced motion", () => {
+        const { road, L } = build("", { cast: "guster" });
+        road.sync(view(L), 0);
+        expect(road.butt.group.getObjectByName("guster")).toBeDefined();
+        expect(road.butt.group.getObjectByName("butt")).toBeUndefined();
+        const standing = road.butt.body.position.y;
+
+        const walking = { butt: { x: 300, facing: 1, lane: 0, vx: 220 } };
+        road.sync(view(L, walking), 0.4);
+        expect(road.butt.body.position.y).toBeGreaterThan(standing + 15);
+
+        road.sync(view(L, { ...walking, reduced: true }), 0.1);
+        expect(road.butt.body.position.y).toBe(standing);
+        expect(road.butt.group.position.x).toBe(300);
     });
 
     it("redraws a walk under reduced motion, when only positions change", () => {

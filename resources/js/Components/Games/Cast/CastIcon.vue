@@ -1,11 +1,12 @@
 <script>
 import { own } from "@/utils/object";
+import ButtGlyph from "./ButtGlyph.vue";
 import GusterGlyph from "./GusterGlyph.vue";
 
 // An icon that is an emoji, or a cast figure drawn in its place (a game's
 // title, a rising particle): `figure` names one of FIGURES, else `emoji`
 // is printed. Decorative.
-const FIGURES = { guster: GusterGlyph };
+const FIGURES = { butt: ButtGlyph, guster: GusterGlyph };
 </script>
 
 <script setup>

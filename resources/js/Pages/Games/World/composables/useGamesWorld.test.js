@@ -732,6 +732,43 @@ describe("useOthers in a room", () => {
         room.set([at("bigears-7")]);
         expect(room.others[0].avatar).toBe("bigears-7");
     });
+
+    const person = (more) => ({
+        id: 2,
+        name: "Friend",
+        x: 100,
+        z: 400,
+        lane: 0,
+        facing: 1,
+        moving: 0,
+        ...more,
+    });
+
+    it("is who their avatar says, the Butt when it's none (issue #252)", () => {
+        const room = useOthers({ every: 2 });
+
+        room.set([person({ avatar: "guster" })]);
+        expect(room.others[0].cast).toBe("guster");
+
+        room.set([person({ avatar: null })]);
+        expect(room.others[0].cast).toBe("butt");
+    });
+
+    it("bobs the Butt as it walks, but not Guster, who bounces", () => {
+        const room = useOthers({ every: 2 });
+        const both = (x) => [
+            person({ avatar: "butt", x, moving: 1 }),
+            person({ id: 3, avatar: "guster", x, moving: 1 }),
+        ];
+        room.set(both(100));
+        room.set(both(600));
+        room.step(0.3);
+
+        const [butt, guster] = room.others;
+        expect(butt.lift).toBeGreaterThan(0);
+        expect(guster.walking).toBe(true);
+        expect(guster.lift).toBe(0);
+    });
 });
 
 describe("useGamesWorld walking up to someone", () => {

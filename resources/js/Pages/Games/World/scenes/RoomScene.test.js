@@ -44,10 +44,11 @@ beforeEach(() => {
 });
 afterEach(() => spy.mockRestore());
 
-function build(room = hall, theme = "", night = false) {
+function build(room = hall, theme = "", night = false, cast = undefined) {
     const kit = createCastKit(THREE, { createCanvas });
     const graph = createRoomScene(THREE, kit, {
         room,
+        cast,
         butt: { x: 450, z: 330 },
         theme,
         night,
@@ -231,6 +232,35 @@ describe("the room's scene graph", () => {
         graph.sync(view(), 0.01);
         expect(glow()).toBeGreaterThan(0);
         expect(glow()).toBeLessThan(dark);
+        graph.dispose();
+    });
+
+    it("stands Guster still in a room, and bounces him across it", () => {
+        // A room with nothing else moving in it.
+        const empty = {
+            ...hall,
+            interactables: hall.interactables.slice(0, 1),
+        };
+        const graph = build(empty, "", false, "guster");
+        const moving = (walking, x) =>
+            view({
+                reduced: false,
+                butt: { x, z: 330, facing: 1, walking },
+            });
+        graph.sync(moving(false, 450), 0);
+        const guster = graph.scene.getObjectByName("guster");
+        const height = () => {
+            graph.scene.updateMatrixWorld(true);
+            return guster.getWorldPosition(new THREE.Vector3()).y;
+        };
+        const standing = height();
+
+        // Nothing moves, so there's nothing to draw.
+        expect(graph.sync(moving(false, 450), 0.5)).toBe(false);
+        expect(height()).toBe(standing);
+
+        graph.sync(moving(true, 480), 0.4);
+        expect(height()).toBeGreaterThan(standing + 15);
         graph.dispose();
     });
 

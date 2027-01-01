@@ -1,4 +1,4 @@
-import { TOOT_FOODS } from "@/constants/characters.js";
+import { TOOT_FOODS, travelMove } from "@/constants/characters.js";
 import { approach, jitter } from "@/utils/math";
 import { own } from "@/utils/object";
 import { worldToScreen } from "../composables/projection.js";
@@ -108,7 +108,8 @@ const SNOW = [
 const SNOW_NIGHT = "#c7d6ea"; // flakes under the moon
 
 /**
- * Builds the road. `landmarks` are useGamesWorld's ({ slug, x, side, cast,
+ * Builds the road, with the Butt on it, or whoever `cast` says is standing in
+ * for it (avatarCast()). `landmarks` are useGamesWorld's ({ slug, x, side, cast,
  * landmark }), `idlers` useRoad's ({ slug, cast, row, phase }), `theme` and
  * `nightTheme` three/themes.js looks (worldTheme / worldNight), and `night`
  * whether it starts at night, `words` the translated words painted on
@@ -121,6 +122,7 @@ export function createRoadScene(
     THREE,
     kit,
     {
+        cast = "butt",
         theme,
         nightTheme = theme,
         night: startAtNight = false,
@@ -440,7 +442,7 @@ export function createRoadScene(
         row: idler.row,
         puppet: kit.castMesh(idler.cast, { phase: idler.phase }),
     }));
-    const butt = kit.castMesh("butt");
+    const butt = kit.castMesh(cast);
 
     const drifterCount = theme.drifter ? DRIFTERS.count : 0;
     const drifters = Array.from({ length: drifterCount }, (_, i) => {
@@ -462,7 +464,7 @@ export function createRoadScene(
         ...landmarkPuppets.map((e) => e.puppet),
         ...drifters.map((d) => d.puppet),
     ];
-    // Other people's butts (issue #174).
+    // Other people (issue #174).
     const otherPuppets = createOtherPuppets(kit, scene);
     // Scenery puppets (the cockroaches, the billboard foods, the moons on
     // the porta-potties) are made by layout() and live as long as it does.
@@ -1002,7 +1004,7 @@ export function createRoadScene(
         const crossing =
             view.butt.side &&
             view.butt.lane !== (view.butt.side === "near" ? 1 : 0);
-        butt.setMove(view.butt.vx || crossing ? "walk" : null);
+        butt.setMove(travelMove(cast, view.butt.vx || crossing));
         changed =
             otherPuppets.sync(
                 view.others ?? [],
@@ -1212,7 +1214,7 @@ export function createRoadScene(
         butt,
         layout,
         sync,
-        /** Plays one-shot `move` on someone else's butt. */
+        /** Plays one-shot `move` on someone else. */
         playOther(id, move) {
             otherPuppets.play(id, move);
         },

@@ -1862,6 +1862,127 @@ describe("GamesWorld together", () => {
         expect(wrapper.get(".butt.other .other-name").text()).toBe("Friend");
     });
 
+    describe("as Guster (issue #252)", () => {
+        const me = { id: 7, name: "Me", avatar: "guster" };
+        const people = [
+            me,
+            { id: 8, name: "Gus Fan", avatar: "guster" },
+            { id: 9, name: "Old Face", avatar: "bigears-7" },
+        ];
+
+        it("words the stage, you and your actions for who you are", async () => {
+            asVisitor({ together: false, user: me });
+            wrapper = await mountWorld(withHouse);
+
+            expect(wrapper.get(".stage").attributes("aria-label")).toBe(
+                "games.world.stage_lanes_aria_guster"
+            );
+            expect(wrapper.get(".butt").attributes("aria-label")).toBe(
+                "games.cast.guster"
+            );
+            const toggle = wrapper.get(".world-actions-toggle");
+            expect(toggle.attributes("aria-label")).toBe(
+                "games.world.actions_open_guster"
+            );
+            expect(toggle.find(".guster-glyph").exists()).toBe(true);
+            await toggle.trigger("click");
+            expect(wrapper.get("#butt-actions-title").text()).toBe(
+                "games.cast.guster"
+            );
+            await wrapper.findAll(".butt-actions-action")[1].trigger("click");
+            expect(wrapper.find(".toot-puff-guster").exists()).toBe(true);
+
+            await enterHouse(wrapper);
+            expect(wrapper.get(".butt").attributes("aria-label")).toBe(
+                "games.cast.guster"
+            );
+            await toggle.trigger("click");
+            await wrapper.findAll(".butt-actions-action")[1].trigger("click");
+            expect(wrapper.find(".toot-puff-guster").exists()).toBe(true);
+        });
+
+        it("is the Butt for anyone with no avatar, or one that isn't a character", async () => {
+            for (const avatar of [null, "bigears-7"]) {
+                asVisitor({ together: false, user: { ...me, avatar } });
+                wrapper = await mountWorld();
+                expect(wrapper.get(".butt").attributes("aria-label")).toBe(
+                    "games.cast.butt"
+                );
+                expect(
+                    wrapper.find(".world-actions-toggle .butt-glyph").exists()
+                ).toBe(true);
+                wrapper.unmount();
+            }
+            wrapper = null;
+        });
+
+        it("draws you and everyone else without WebGL", async () => {
+            fake.webgl = false;
+            asVisitor({ together: true, user: me });
+            wrapper = await mountWorld();
+            expect(wrapper.get(".stage").attributes("aria-label")).toBe(
+                "games.world.stage_aria_guster"
+            );
+            expect(wrapper.find(".butt[role=img] .cast-guster").exists()).toBe(
+                true
+            );
+
+            const [, road] = roadChannel();
+            road.handlers.here(people);
+            for (const id of [8, 9]) {
+                road.handlers.whispers.place(
+                    { scene: "road", x: 900, z: 0, lane: 0 },
+                    { user_id: id }
+                );
+            }
+            await showing(wrapper, ".butt.other");
+
+            const [fan, face] = wrapper.findAll(".butt.other");
+            expect(fan.find(".cast-guster").exists()).toBe(true);
+            expect(face.find(".cast-butt").exists()).toBe(true);
+
+            await wrapper.get(".stage").trigger("keydown", {
+                key: "ArrowRight",
+            });
+            await frames(100);
+            expect(
+                wrapper.find(".butt[role=img] .cast-move-bounce").exists()
+            ).toBe(true);
+        });
+
+        it.each([
+            ["the road", true, false],
+            ["the road without WebGL", false, false],
+            ["a room", true, true],
+        ])("toots as whoever tooted, on %s", async (where, webgl, inRoom) => {
+            fake.webgl = webgl;
+            // You're the Butt here: it's their toots that are heard.
+            asVisitor({ together: true });
+            wrapper = await mountWorld(withHouse);
+            if (inRoom) await enterHouse(wrapper);
+            const scene = inRoom ? "house.hall" : "road";
+            const { handlers } = inRoom ? hallChannel() : roadChannel()[1];
+            handlers.here(people);
+            for (const id of [8, 9]) {
+                handlers.whispers.place(
+                    { scene, x: 400, z: 250, lane: 0 },
+                    { user_id: id }
+                );
+            }
+            await showing(wrapper, ".other-name");
+
+            const toot = { kind: "toot", at: 7 };
+            handlers.whispers.gesture(toot, { user_id: 9 });
+            await nextTick();
+            expect(wrapper.findAll(".toot-puff")).toHaveLength(1);
+            expect(wrapper.find(".toot-puff-guster").exists()).toBe(false);
+
+            handlers.whispers.gesture(toot, { user_id: 8 });
+            await nextTick();
+            expect(wrapper.findAll(".toot-puff-guster")).toHaveLength(1);
+        });
+    });
+
     const channel = (pattern) =>
         Object.entries(channels).find(([name]) => pattern.test(name));
     const rosterChannel = () => channel(/(^|\.)online$/)[1];

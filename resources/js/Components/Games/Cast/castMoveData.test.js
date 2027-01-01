@@ -76,4 +76,15 @@ describe("the cast's move data", () => {
         installCastMoves();
         expect(document.querySelectorAll("style#cast-moves")).toHaveLength(1);
     });
+
+    it("plays a looping move once when it's a one-shot", () => {
+        const css = castMovesCss();
+        expect(css).toMatch(
+            /\.cast-once \.cast-body \{[^}]*animation-iteration-count: 1;/
+        );
+        // After every move's own `infinite`, which it has to beat.
+        expect(css.indexOf(".cast-once")).toBeGreaterThan(
+            css.lastIndexOf("infinite")
+        );
+    });
 });

@@ -230,6 +230,14 @@ export function useWorldPresence({
             : []
     );
 
+    /** The avatar `member` of the scene has now. What the scene's channel
+     * says was fixed when they joined it; the list of who's online hears of
+     * a new pick straight away. */
+    function avatarNow(member) {
+        const known = online.others.value.find((p) => sameId(p.id, member.id));
+        return known ? known.avatar : member.avatar;
+    }
+
     /** The other people standing in your scene, where they are: no more
      * than CROWD of them. */
     const others = computed(() =>
@@ -240,7 +248,7 @@ export function useWorldPresence({
             .map((member) => ({
                 id: member.id,
                 name: member.name,
-                avatar: member.avatar,
+                avatar: avatarNow(member),
                 ...positions.value[member.id],
             }))
     );

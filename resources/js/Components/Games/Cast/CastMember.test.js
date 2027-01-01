@@ -216,4 +216,21 @@ describe("CastMember", () => {
 
         expect(wrapper.get(".person").classes()).toContain("gulping");
     });
+
+    it("ends a looping move played once (Guster's wiggle)", async () => {
+        const wrapper = mount(CastMember, {
+            props: { id: "guster", move: null },
+        });
+
+        wrapper.vm.play("wiggle");
+        await nextTick();
+        // Its CSS would loop for ever, and never say it ended.
+        expect(wrapper.classes()).toEqual(
+            expect.arrayContaining(["cast-move-wiggle", "cast-once"])
+        );
+
+        await wrapper.get(".cast-body").trigger("animationend");
+        expect(wrapper.classes()).not.toContain("cast-move-wiggle");
+        expect(wrapper.classes()).not.toContain("cast-once");
+    });
 });
