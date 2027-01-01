@@ -126,7 +126,7 @@ async function fillInName(name = "Grandma") {
 
 async function upload(file, seconds = 12) {
     mockSeconds.mockResolvedValue(seconds);
-    const input = wrapper.find("[data-test='sample-file']");
+    const input = wrapper.find("[data-test='audio-file']");
     Object.defineProperty(input.element, "files", {
         configurable: true,
         value: [file],
@@ -184,8 +184,8 @@ describe("AddedVoicesForm", () => {
         listed(voice());
         await vi.advanceTimersByTimeAsync(4000);
         expect(currentStep()).toContain("step_listen");
-        expect(document.activeElement.id).toBe("voice-walkthrough-step");
         const walkthrough = wrapper.find("section");
+        expect(document.activeElement).toBe(walkthrough.find("h4").element);
         ["english", "spanish", "french"].forEach((language) =>
             expect(walkthrough.text()).toContain(`locale.${language}`)
         );
@@ -289,8 +289,8 @@ describe("AddedVoicesForm", () => {
         recorder.start.mockImplementation(async () => {
             recorder.state.value = "recording";
         });
-        await wrapper.find("[data-test='sample-record']").trigger("click");
-        expect(wrapper.find("[data-test='sample-record']").text()).toContain(
+        await wrapper.find("[data-test='audio-record']").trigger("click");
+        expect(wrapper.find("[data-test='audio-record']").text()).toContain(
             "voice.stop"
         );
 
@@ -560,7 +560,7 @@ describe("AddedVoicesForm", () => {
         mockSeconds.mockReturnValue(
             new Promise((resolve) => (measured = resolve))
         );
-        const input = wrapper.find("[data-test='sample-file']");
+        const input = wrapper.find("[data-test='audio-file']");
         Object.defineProperty(input.element, "files", {
             configurable: true,
             value: [audioFile()],
