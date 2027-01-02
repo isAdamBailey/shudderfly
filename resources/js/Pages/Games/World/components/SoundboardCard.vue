@@ -8,8 +8,11 @@ import ShareToChatButton from "@/Components/ShareToChatButton.vue";
 import { useMaintenanceSpeech } from "@/composables/useMaintenanceSpeech";
 import { useSiteSetting } from "@/composables/useSiteSetting";
 import { useTranslations } from "@/composables/useTranslations";
-import { computed, onBeforeUnmount, ref, watch } from "vue";
+import { useVoiceClipPlayback } from "@/composables/useVoiceClipPlayback";
+import { computed, nextTick, onBeforeUnmount, ref, watch } from "vue";
 import { router, useForm, usePage } from "@inertiajs/vue3";
+import { useSoundFields } from "../composables/useSoundFields.js";
+import AddSoundForm from "./AddSoundForm.vue";
 
 /* global route */
 
@@ -39,8 +42,12 @@ const blockSubmitting = ref(false);
 const pendingDelete = ref(null);
 const uploadOpen = ref(false);
 const editingId = ref(null);
-const uploadFile = ref(null);
-const uploadForm = useForm({ title: "", emoji: "", audio: null });
+const addButton = ref(null);
+// Whether a sound was just sent: it takes a while to be on the board.
+const sent = ref(false);
+const recording = ref(false);
+const { playingSrc, stopVoiceClip } = useVoiceClipPlayback();
+const { checkFields } = useSoundFields();
 const editForm = useForm({ title: "", emoji: "" });
 const titleId = "soundboard-title";
 const editTitleId = "soundboard-edit-title";
@@ -131,6 +138,7 @@ async function toggleSound(sound) {
         return;
     }
     stopAudio();
+    stopVoiceClip();
     let player = null;
     try {
         player = new Audio(sound.audio_path);
@@ -188,33 +196,39 @@ function blockSound() {
 }
 
 function openUpload() {
-    uploadForm.reset();
-    if (uploadFile.value) uploadFile.value.value = "";
+    sent.value = false;
     uploadOpen.value = true;
 }
 
-function onAudioFileChange(event) {
-    uploadForm.audio = event.target.files?.[0] ?? null;
+async function closeUpload() {
+    uploadOpen.value = false;
+    recording.value = false;
+    await nextTick();
+    addButton.value?.focus();
 }
 
-function submitUpload() {
-    uploadForm.post(route("sounds.store"), {
-        forceFormData: true,
-        preserveState: true,
-        preserveScroll: true,
-        only: ["soundboardSounds", "flash"],
-        onSuccess: () => {
-            uploadOpen.value = false;
-            uploadForm.reset();
-            if (uploadFile.value) uploadFile.value.value = "";
-        },
-    });
+function onSent() {
+    sent.value = true;
+    closeUpload();
 }
+
+// The board plays through an audio element of its own, so the recorder
+// doesn't quiet it.
+function onRecording(now) {
+    recording.value = now;
+    if (now) stopAudio();
+}
+
+// The recording being played before it's added.
+watch(playingSrc, (src) => {
+    if (src) stopAudio();
+});
 
 function startEdit(sound) {
     editingId.value = sound.id;
     editForm.title = sound.title;
     editForm.emoji = sound.emoji ?? "";
+    editForm.clearErrors();
 }
 
 function cancelEdit() {
@@ -223,6 +237,8 @@ function cancelEdit() {
 }
 
 function submitEdit(sound) {
+    if (!checkFields(editForm)) return;
+
     editForm.put(route("sounds.update", sound.id), {
         preserveState: true,
         preserveScroll: true,
@@ -321,7 +337,8 @@ onBeforeUnmount(stopAudio);
                     </button>
                 </div>
                 <button
-                    v-if="canManage"
+                    v-if="canManage && !uploadOpen"
+                    ref="addButton"
                     type="button"
                     class="btn-bulge soundboard-add"
                     @click="openUpload"
@@ -331,41 +348,19 @@ onBeforeUnmount(stopAudio);
                 </button>
             </div>
 
-            <form
-                v-if="canManage && uploadOpen"
-                class="soundboard-upload"
-                @submit.prevent="submitUpload"
-            >
-                <label>
-                    <span>{{ t("soundboard.name_label") }}</span>
-                    <input v-model="uploadForm.title" required maxlength="255" />
-                    <small v-if="uploadForm.errors.title">{{ uploadForm.errors.title }}</small>
-                </label>
-                <label class="soundboard-emoji-field">
-                    <span>{{ t("soundboard.emoji_label") }}</span>
-                    <input v-model="uploadForm.emoji" maxlength="20" />
-                    <small v-if="uploadForm.errors.emoji">{{ uploadForm.errors.emoji }}</small>
-                </label>
-                <label class="soundboard-file-field">
-                    <span>{{ t("soundboard.file_label") }}</span>
-                    <input
-                        ref="uploadFile"
-                        type="file"
-                        accept="audio/*,.mp3,.m4a,.wav"
-                        required
-                        @change="onAudioFileChange"
-                    />
-                    <small v-if="uploadForm.errors.audio">{{ uploadForm.errors.audio }}</small>
-                </label>
-                <div class="soundboard-upload-actions">
-                    <button type="button" class="btn-bulge soundboard-secondary" @click="uploadOpen = false">
-                        {{ t("common.cancel") }}
-                    </button>
-                    <button type="submit" class="btn-bulge soundboard-submit" :disabled="uploadForm.processing">
-                        {{ uploadForm.processing ? t("soundboard.uploading") : t("soundboard.upload") }}
-                    </button>
-                </div>
-            </form>
+            <!-- This card is always dark, so its form is too. -->
+            <div v-if="canManage && uploadOpen" class="soundboard-upload dark">
+                <AddSoundForm
+                    @close="closeUpload"
+                    @sent="onSent"
+                    @recording="onRecording"
+                />
+            </div>
+            <div role="status">
+                <p v-if="sent" class="soundboard-sent">
+                    {{ t("soundboard.sent") }}
+                </p>
+            </div>
 
             <p v-if="error" class="soundboard-error" role="alert">
                 {{ error }}
@@ -388,7 +383,7 @@ onBeforeUnmount(stopAudio);
                     <button
                         type="button"
                         class="btn-bulge soundboard-play"
-                        :disabled="!sound.audio_path"
+                        :disabled="!sound.audio_path || recording"
                         :title="!sound.audio_path ? t('soundboard.not_ready') : undefined"
                         :aria-label="`${playingId === sound.id ? t('soundboard.stop') : t('soundboard.play')} ${sound.title}`"
                         :aria-pressed="playingId === sound.id"
@@ -506,12 +501,12 @@ onBeforeUnmount(stopAudio);
                 </h2>
                 <label>
                     <span>{{ t("soundboard.name_label") }}</span>
-                    <input v-model="editForm.title" required maxlength="255" />
+                    <input v-model="editForm.title" required />
                     <small v-if="editForm.errors.title">{{ editForm.errors.title }}</small>
                 </label>
                 <label>
                     <span>{{ t("soundboard.emoji_label") }}</span>
-                    <input v-model="editForm.emoji" maxlength="20" />
+                    <input v-model="editForm.emoji" />
                     <small v-if="editForm.errors.emoji">{{ editForm.errors.emoji }}</small>
                 </label>
                 <div class="soundboard-edit-actions">
@@ -665,54 +660,9 @@ onBeforeUnmount(stopAudio);
 }
 
 .soundboard-upload {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 0.8rem;
     border-top: 1px solid #475569;
     background: #172235;
     padding: 1rem 1.25rem;
-}
-
-.soundboard-upload label,
-.soundboard-edit-dialog label {
-    display: grid;
-    gap: 0.35rem;
-    color: #f9fafb;
-    font-size: 0.85rem;
-    font-weight: 700;
-}
-
-.soundboard-upload input:not([type="file"]),
-.soundboard-edit-dialog input {
-    min-height: 2.75rem;
-    border: 1px solid #64748b;
-    border-radius: 0.5rem;
-    background: #111827;
-    padding: 0.5rem 0.65rem;
-    color: #f9fafb;
-}
-
-.soundboard-upload input[type="file"] {
-    min-height: 2.75rem;
-    max-width: 100%;
-    color: #f9fafb;
-}
-
-.soundboard-upload small,
-.soundboard-edit-dialog small {
-    color: #fecaca;
-    font-weight: 500;
-}
-
-.soundboard-file-field,
-.soundboard-upload-actions {
-    grid-column: 1 / -1;
-}
-
-.soundboard-upload-actions {
-    display: flex;
-    justify-content: flex-end;
-    gap: 0.6rem;
 }
 
 .soundboard-edit-dialog {
@@ -733,6 +683,7 @@ onBeforeUnmount(stopAudio);
 .soundboard-edit-dialog label {
     display: grid;
     gap: 0.4rem;
+    color: #f9fafb;
     font-size: 0.9rem;
     font-weight: 700;
 }
@@ -740,6 +691,16 @@ onBeforeUnmount(stopAudio);
 .soundboard-edit-dialog input {
     width: 100%;
     min-height: 2.9rem;
+    border: 1px solid #64748b;
+    border-radius: 0.5rem;
+    background: #111827;
+    padding: 0.5rem 0.65rem;
+    color: #f9fafb;
+}
+
+.soundboard-edit-dialog small {
+    color: #fecaca;
+    font-weight: 500;
 }
 
 .soundboard-edit-dialog input:focus-visible {
@@ -784,6 +745,15 @@ onBeforeUnmount(stopAudio);
     background: #451a1a;
     padding: 0.65rem 0.8rem;
     color: #fee2e2;
+}
+
+.soundboard-sent {
+    margin: 0.75rem 1.25rem 0;
+    border: 1px solid #4ade80;
+    border-radius: 0.6rem;
+    background: #14342b;
+    padding: 0.65rem 0.8rem;
+    color: #dcfce7;
 }
 
 .soundboard-grid {

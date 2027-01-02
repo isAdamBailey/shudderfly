@@ -19,12 +19,12 @@ class StoreSoundRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'title' => 'required|string|max:100',
-            'emoji' => 'nullable|string|max:10',
+            'title' => 'required|string|max:'.config('sounds.max_title_length'),
+            'emoji' => 'nullable|string|max:'.config('sounds.max_emoji_length'),
             'audio' => [
                 'required',
                 'file',
-                'max:20480',
+                'max:'.config('sounds.max_kilobytes'),
                 function (string $attribute, mixed $value, Closure $fail) {
                     if (! $value instanceof UploadedFile) {
                         return;
@@ -32,7 +32,7 @@ class StoreSoundRequest extends FormRequest
                     if ($this->isAllowedSoundUpload($value)) {
                         return;
                     }
-                    $fail($this->soundAudioInvalidMessage());
+                    $fail(__('messages.soundboard.audio_unreadable'));
                 },
             ],
         ];
@@ -40,8 +40,15 @@ class StoreSoundRequest extends FormRequest
 
     public function messages(): array
     {
+        $tooBig = __('messages.soundboard.audio_big', [
+            'max' => intdiv(config('sounds.max_kilobytes'), 1024),
+        ]);
+
         return [
-            'audio.max' => 'The audio file may not be greater than 20 MB.',
+            'audio.required' => __('messages.soundboard.audio_required'),
+            'audio.max' => $tooBig,
+            // Over PHP's own limit for a file, if that's lower than ours.
+            'audio.uploaded' => $tooBig,
         ];
     }
 
@@ -65,6 +72,9 @@ class StoreSoundRequest extends FormRequest
             'audio/ogg',
             'application/ogg',
             'video/mp4',
+            // What Chrome and Firefox record; sniffed, it's video/webm.
+            'audio/webm',
+            'video/webm',
         ];
 
         if (in_array($mime, $allowedMimes, true)) {
@@ -82,11 +92,6 @@ class StoreSoundRequest extends FormRequest
     {
         $ext = strtolower($file->getClientOriginalExtension());
 
-        return in_array($ext, ['m4a', 'mp3', 'aac', 'wav', 'ogg'], true);
-    }
-
-    protected function soundAudioInvalidMessage(): string
-    {
-        return 'The audio file must be MP3, AAC/M4A, WAV, or OGG. M4A (AAC) files are stored as uploaded; other formats are converted to M4A (AAC) for playback.';
+        return in_array($ext, ['m4a', 'mp3', 'aac', 'wav', 'ogg', 'webm'], true);
     }
 }

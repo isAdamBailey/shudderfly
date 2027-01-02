@@ -5,6 +5,7 @@ import InputError from "@/Components/InputError.vue";
 import SecondaryButton from "@/Components/SecondaryButton.vue";
 import { useAudioInput } from "@/composables/useAudioInput";
 import { useTranslations } from "@/composables/useTranslations";
+import { useVoiceClipPlayback } from "@/composables/useVoiceClipPlayback";
 import { ref, watch } from "vue";
 
 /**
@@ -24,7 +25,7 @@ const props = defineProps({
     error: { type: String, default: "" },
 });
 
-const emit = defineEmits(["change", "measuring"]);
+const emit = defineEmits(["change", "measuring", "recording"]);
 
 const { t } = useTranslations();
 const {
@@ -48,6 +49,7 @@ const {
 });
 
 watch(measuring, (now) => emit("measuring", now));
+watch(recording, (now) => emit("recording", now));
 
 const fileInput = ref(null);
 
@@ -58,7 +60,15 @@ function onFile(event) {
     if (file) pick(file);
 }
 
-defineExpose({ stop });
+const { playingSrc, stopVoiceClip } = useVoiceClipPlayback();
+
+/** Ends a recording in progress, or the one here playing, and keeps it. */
+function stopAll() {
+    stop();
+    if (playingSrc.value === current.value?.url) stopVoiceClip();
+}
+
+defineExpose({ stop: stopAll });
 </script>
 
 <template>
