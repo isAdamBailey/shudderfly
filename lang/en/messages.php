@@ -1240,4 +1240,5 @@ return [
     'games.world.actions_open_guster' => 'Guster actions',
     'whats_new.be_guster' => 'Pick Guster as your avatar and you\'re Guster in the Games World! He bounces along, wiggles and toots with his own sounds, and everyone sees you as him.',
     'whats_new.see_everyone' => 'Friends don\'t go missing when you arrive in the Games World any more, even if they\'re busy with something else.',
+    'whats_new.keep_recording' => 'When you record a message again, your first recording stays safe until the microphone is really on.',
 ];

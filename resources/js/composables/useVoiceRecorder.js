@@ -70,7 +70,7 @@ export function useVoiceRecorder({ maxSeconds = 60 } = {}) {
         stream = null;
     };
 
-    const discard = () => {
+    const dropClip = () => {
         if (clip.value?.url) URL.revokeObjectURL(clip.value.url);
         clip.value = null;
         elapsed.value = 0;
@@ -80,6 +80,14 @@ export function useVoiceRecorder({ maxSeconds = 60 } = {}) {
     const stop = () => {
         if (starting) cancelled = true;
         if (recorder?.state === "recording") recorder.stop();
+    };
+
+    // Also ends a recording, or the wait for the microphone, without a clip.
+    const discard = () => {
+        if (recorder) recorder.onstop = null;
+        stop();
+        releaseMic();
+        dropClip();
     };
 
     const start = async () => {
@@ -116,7 +124,7 @@ export function useVoiceRecorder({ maxSeconds = 60 } = {}) {
             return;
         }
 
-        discard();
+        dropClip();
         const mimeType = pickMimeType();
         try {
             recorder = new MediaRecorder(
@@ -171,9 +179,6 @@ export function useVoiceRecorder({ maxSeconds = 60 } = {}) {
 
     onUnmounted(() => {
         unmounted = true;
-        if (recorder) recorder.onstop = null;
-        stop();
-        releaseMic();
         discard();
     });
 

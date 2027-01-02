@@ -52,10 +52,13 @@ export function useAudioInput({
     const trimmed = computed(
         () => upload.value?.seconds > toValue(limits).usedSeconds
     );
-    const errorText = computed(() => {
-        if (recorderError.value) return t(`voice.${recorderError.value}`);
-        return problem.value || toValue(serverError);
-    });
+    // Why it couldn't record, for a caller that says it aloud.
+    const recorderErrorText = computed(() =>
+        recorderError.value ? t(`voice.${recorderError.value}`) : ""
+    );
+    const errorText = computed(
+        () => recorderErrorText.value || problem.value || toValue(serverError)
+    );
     // The newest is the one to show.
     watch(
         () => toValue(serverError),
@@ -138,6 +141,7 @@ export function useAudioInput({
         measuring,
         trimmed,
         errorText,
+        recorderErrorText,
         record,
         // Also gives up on a recording still waiting for the microphone.
         stop,
