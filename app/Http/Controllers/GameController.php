@@ -97,6 +97,12 @@ class GameController extends Controller
 
                 return $sounds->get(['id', 'title', 'emoji', 'audio_path']);
             },
+            'soundboardLimits' => fn () => [
+                'maxTitleLength' => config('sounds.max_title_length'),
+                'maxEmojiLength' => config('sounds.max_emoji_length'),
+                'maxSeconds' => config('sounds.max_seconds'),
+                'maxKilobytes' => config('sounds.max_kilobytes'),
+            ],
             // Who a minigame's score can be shared with (ShareToChatButton),
             // or invited into the world.
             'users' => fn () => self::users(),

@@ -17,8 +17,8 @@ class UpdateSoundRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'title' => 'required|string|max:100',
-            'emoji' => 'nullable|string|max:10',
+            'title' => 'required|string|max:'.config('sounds.max_title_length'),
+            'emoji' => 'nullable|string|max:'.config('sounds.max_emoji_length'),
         ];
     }
 }

@@ -24,6 +24,12 @@ _Avoid_: poke, ping, nudge, notification
 The character someone has picked to be, the Butt or Guster: their picture everywhere on the site, and who they are in the Games World. Someone without one shows their initials, and is the Butt in the world.
 _Avoid_: profile picture, face, preset
 
+## Sounds
+
+**Sound**:
+A short recording with a name, and maybe an emoji, that anyone can play at Guster's Sound Altar. Before it's added it is a recording, made there or uploaded.
+_Avoid_: clip, sample, voice
+
 ## Spoken words
 
 **AI voice**:

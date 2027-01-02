@@ -12,7 +12,10 @@ use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Bus;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Storage;
+use PHPUnit\Framework\Attributes\DataProvider;
 use ReflectionObject;
+use Symfony\Component\Process\ExecutableFinder;
+use Symfony\Component\Process\Process;
 use Tests\TestCase;
 
 class SoundsTest extends TestCase
@@ -180,8 +183,44 @@ class SoundsTest extends TestCase
         $this->assertDatabaseHas('sounds', ['title' => 'Silence', 'emoji' => '🔇']);
         $sound = Sound::query()->first();
         $this->assertNotNull($sound);
-        Storage::disk('s3')->assertExists($sound->getRawOriginal('audio_path'));
+        $this->assertSame(
+            file_get_contents($fixturePath),
+            Storage::disk('s3')->get($sound->getRawOriginal('audio_path'))
+        );
         Storage::disk('local')->assertMissing('tmp/sounds/clip.m4a');
+    }
+
+    /** @return array<string, array{string, list<string>}> */
+    public static function recordings(): array
+    {
+        return [
+            'an MP4 with a picture' => ['clip.mp4', ['-f', 'lavfi', '-i', 'testsrc=d=1:s=64x64', '-shortest']],
+            'a fragmented MP4, as Safari records' => ['clip.m4a', ['-f', 'mp4', '-movflags', 'frag_keyframe+empty_moov']],
+            'a WebM, as Chrome and Firefox record' => ['clip.webm', ['-c:a', 'libopus']],
+        ];
+    }
+
+    /** @param  list<string>  $options */
+    #[DataProvider('recordings')]
+    public function test_upload_job_makes_a_plain_m4a_of(string $name, array $options): void
+    {
+        if (! (new ExecutableFinder)->find(config('laravel-ffmpeg.ffmpeg.binaries', 'ffmpeg'))) {
+            $this->markTestSkipped('ffmpeg is not installed.');
+        }
+
+        $disk = Storage::fake('local');
+        $disk->makeDirectory('tmp/sounds');
+        (new Process([
+            config('laravel-ffmpeg.ffmpeg.binaries', 'ffmpeg'), '-loglevel', 'error',
+            '-f', 'lavfi', '-i', 'sine=d=1', ...$options, $disk->path("tmp/sounds/{$name}"),
+        ]))->mustRun();
+        $this->assertStringStartsWith('video/', mime_content_type($disk->path("tmp/sounds/{$name}")));
+
+        StoreSoundAudio::dispatchSync("tmp/sounds/{$name}", 'Recorded', null);
+
+        $key = Sound::query()->firstOrFail()->getRawOriginal('audio_path');
+        $this->assertSame('audio/x-m4a', mime_content_type(Storage::disk('s3')->path($key)));
+        $disk->assertMissing("tmp/sounds/{$name}");
     }
 
     public function test_regular_user_cannot_upload_a_sound(): void
@@ -265,6 +304,65 @@ class SoundsTest extends TestCase
 
         $response->assertRedirect();
         Bus::assertDispatched(StoreSoundAudio::class);
+    }
+
+    #[DataProvider('webmTypes')]
+    public function test_store_accepts_webm(string $type): void
+    {
+        Bus::fake();
+
+        $user = User::factory()->create();
+        $user->givePermissionTo('edit pages');
+
+        $this->actingAs($user)->post(route('sounds.store'), [
+            'title' => 'Recorded',
+            'audio' => UploadedFile::fake()->create('sound.webm', 100, $type),
+        ])->assertSessionHasNoErrors();
+
+        Bus::assertDispatched(StoreSoundAudio::class);
+    }
+
+    /** @return array<string, array{string}> */
+    public static function webmTypes(): array
+    {
+        return [
+            'audio' => ['audio/webm'],
+            'sniffed as video' => ['video/webm'],
+            'type unknown' => ['application/octet-stream'],
+        ];
+    }
+
+    public function test_store_says_why_in_the_users_language(): void
+    {
+        $user = User::factory()->create(['locale' => 'es']);
+        $user->givePermissionTo('edit pages');
+        $this->actingAs($user);
+
+        $refused = fn (UploadedFile $file) => $this->post(route('sounds.store'), ['title' => 'Bad', 'audio' => $file]);
+
+        $refused(UploadedFile::fake()->create('big.webm', 20481, 'audio/webm'))
+            ->assertSessionHasErrors(['audio' => __('messages.soundboard.audio_big', ['max' => 20], 'es')]);
+        $refused(UploadedFile::fake()->image('photo.jpg'))
+            ->assertSessionHasErrors(['audio' => __('messages.soundboard.audio_unreadable', [], 'es')]);
+    }
+
+    public function test_page_has_the_limits_sounds_are_checked_against(): void
+    {
+        $user = User::factory()->create();
+        $user->givePermissionTo('edit pages');
+        $this->actingAs($user);
+
+        $this->get(route('games.index'))->assertInertia(
+            fn ($page) => $page->where('soundboardLimits', [
+                'maxTitleLength' => 100,
+                'maxEmojiLength' => 10,
+                'maxSeconds' => 60,
+                'maxKilobytes' => 20480,
+            ])
+        );
+
+        $this->post(route('sounds.store'), ['title' => str_repeat('a', 101), 'emoji' => str_repeat('a', 11)])
+            ->assertSessionHasErrors(['title', 'emoji']);
     }
 
     public function test_store_rejects_octet_stream_with_disallowed_extension(): void

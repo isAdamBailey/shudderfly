@@ -66,6 +66,9 @@ class StoreSoundAudio implements ShouldQueue
                 '-hide_banner',
                 '-loglevel',
                 'error',
+                // An upload must not be able to name other files or URLs to read.
+                '-protocol_whitelist',
+                'file,pipe',
                 '-i',
                 $inputPath,
                 '-vn',
@@ -142,6 +145,10 @@ class StoreSoundAudio implements ShouldQueue
         }
     }
 
+    /**
+     * Only for what is already a plain M4A. An MP4 that sniffs as video may
+     * hold a picture, or be a fragmented recording from Safari.
+     */
     protected function shouldSkipTranscoding(string $absolutePath): bool
     {
         if (! is_file($absolutePath)) {
@@ -150,6 +157,6 @@ class StoreSoundAudio implements ShouldQueue
 
         $mime = mime_content_type($absolutePath);
 
-        return $mime !== false && in_array($mime, ['audio/mp4', 'audio/x-m4a', 'audio/m4a', 'video/mp4'], true);
+        return $mime !== false && in_array($mime, ['audio/mp4', 'audio/x-m4a', 'audio/m4a'], true);
     }
 }
