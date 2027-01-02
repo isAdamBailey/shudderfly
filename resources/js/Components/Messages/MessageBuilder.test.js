@@ -581,6 +581,90 @@ describe("MessageBuilder", () => {
             expect(wrapper.find('[role="alert"]').text()).toBe("Too long");
         });
 
+        const withClip = async (props) => {
+            const wrapper = mountBuilder(props);
+            mockVoice.state.value = "recorded";
+            mockVoice.clip.value = recordedClip();
+            await nextTick();
+            return wrapper;
+        };
+        const recordAgain = (wrapper) =>
+            wrapper.find('[aria-label="voice.re_record"]').trigger("click");
+
+        it("keeps the first recording when recording again is refused", async () => {
+            const wrapper = await withClip();
+            mockVoice.start.mockImplementation(async () => {
+                mockVoice.error.value = "denied";
+            });
+
+            await recordAgain(wrapper);
+            await nextTick();
+
+            expect(mockVoice.discard).not.toHaveBeenCalled();
+            expect(wrapper.find('[role="alert"]').text()).toBe("voice.denied");
+            expect(wrapper.find('[data-test="voice-preview"]').exists()).toBe(
+                true
+            );
+
+            wrapper.vm.submitContent();
+            expect(mockForm.voice_clip.name).toBe("voice-clip.webm");
+        });
+
+        it("throws a recording away", async () => {
+            const wrapper = await withClip();
+            mockVoice.discard.mockImplementation(() => {
+                mockVoice.clip.value = null;
+            });
+
+            await wrapper.find('[aria-label="voice.discard"]').trigger("click");
+
+            expect(wrapper.find('[data-test="voice-preview"]').exists()).toBe(
+                false
+            );
+            expect(wrapper.vm.submitDisabled).toBe(true);
+        });
+
+        it("takes no file", async () => {
+            const wrapper = await withClip();
+
+            expect(wrapper.find('input[type="file"]').exists()).toBe(false);
+        });
+
+        it("gives up waiting for the microphone when its recording is posted", async () => {
+            const wrapper = await withClip();
+
+            await recordAgain(wrapper);
+            wrapper.vm.submitContent();
+
+            expect(mockVoice.stop).toHaveBeenCalled();
+            expect(mockForm.post).toHaveBeenCalled();
+        });
+
+        it("goes on recording when posting isn't possible yet", async () => {
+            const wrapper = mountBuilder();
+            mockVoice.state.value = "recording";
+            await nextTick();
+
+            wrapper.vm.submitContent();
+
+            expect(mockVoice.stop).not.toHaveBeenCalled();
+            expect(mockForm.post).not.toHaveBeenCalled();
+        });
+
+        it("stops another input's recording when recording again", async () => {
+            mockVoices.length = 0;
+            const first = await withClip({ mode: "comment", messageId: 1 });
+            mountBuilder({ mode: "comment", messageId: 2 });
+            await nextTick();
+            mockVoices[1].state.value = "recording";
+
+            await recordAgain(first);
+            await nextTick();
+
+            expect(mockVoices[0].start).toHaveBeenCalled();
+            expect(mockVoices[1].stop).toHaveBeenCalled();
+        });
+
         it("stops recording in one comment input when another opens", async () => {
             mockVoices.length = 0;
             mountBuilder({ mode: "comment", messageId: 1 });

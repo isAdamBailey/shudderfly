@@ -3,17 +3,17 @@
 import SpeakButton from "@/Components/SpeakButton.vue";
 import ConfirmDialog from "@/Components/ConfirmDialog.vue";
 import UserTagList from "@/Components/UserTagList.vue";
-import VoiceClipPlayer from "@/Components/Messages/VoiceClipPlayer.vue";
+import RecordingPlayback from "@/Components/Audio/RecordingPlayback.vue";
+import RecordingStatus from "@/Components/Audio/RecordingStatus.vue";
+import { useAudioInput } from "@/composables/useAudioInput";
 import { useConfirmDialog } from "@/composables/useConfirmDialog";
 import { inputKey, useMessageBuilder } from "@/composables/useMessageBuilder";
 import { useSiteSetting } from "@/composables/useSiteSetting";
 import { useMaintenanceSpeech } from "@/composables/useMaintenanceSpeech";
 import { useSpeechSynthesis } from "@/composables/useSpeechSynthesis";
 import { useTranslations } from "@/composables/useTranslations";
-import { useVoiceRecorder } from "@/composables/useVoiceRecorder";
-import { formatClock } from "@/utils/time";
 import { router, useForm, usePage } from "@inertiajs/vue3";
-import { computed, onMounted, onUnmounted, ref, watch } from "vue";
+import { computed, onMounted, onUnmounted, ref, shallowRef, watch } from "vue";
 
 // Splits text into non-empty words; used to keep `selection` (the legacy
 // word-array fallback behind `preview`) in sync with free-typed or inserted text.
@@ -186,59 +186,45 @@ const isCommentMode = computed(() => props.mode === "comment");
 
 const canRecordVoice = useSiteSetting("voice_messages_enabled");
 const voiceMaxSeconds = usePage().props.voiceClipMaxSeconds || 60;
-const {
-    state: voiceState,
-    elapsed: voiceElapsed,
-    clip: voiceClip,
-    error: voiceError,
-    start: startVoice,
-    stop: stopVoice,
-    discard: discardVoice,
-} = useVoiceRecorder({ maxSeconds: voiceMaxSeconds });
-const isRecording = computed(() => voiceState.value === "recording");
-
-// Tap to start, tap to stop. Starting makes this the active input, which
-// stops any other input that's recording.
-function toggleRecording() {
-    if (isRecording.value) {
-        stopVoice();
-        return;
-    }
-    handleInputFocus();
-    startVoice();
-}
-
-function reRecord() {
-    discardVoice();
-    startVoice();
-}
-
 // A comment posts through router.post, not the form, so its errors land here.
 const commentErrors = ref({});
 
-// Why recording couldn't start, or why the server turned the clip down.
-const voiceErrorText = computed(() => {
-    if (voiceError.value) return t(`voice.${voiceError.value}`);
-    const errors = isCommentMode.value ? commentErrors.value : form.errors;
-    return errors.voice_clip || errors.voice_clip_duration;
+// What's posted of the recording; nulls without one.
+const voiceFields = shallowRef({
+    voice_clip: null,
+    voice_clip_duration: null,
+});
+const {
+    recording: isRecording,
+    elapsed: voiceElapsed,
+    current: voiceClip,
+    errorText: voiceErrorText,
+    recorderErrorText,
+    record: recordVoice,
+    stop: stopVoice,
+    clear: clearVoice,
+} = useAudioInput({
+    limits: { maxSeconds: voiceMaxSeconds },
+    fileName: "voice-clip",
+    serverError: () => {
+        const errors = isCommentMode.value ? commentErrors.value : form.errors;
+        return errors.voice_clip || errors.voice_clip_duration;
+    },
+    onChange: (file, seconds) => {
+        voiceFields.value = { voice_clip: file, voice_clip_duration: seconds };
+    },
 });
 
-// The recorded clip as an upload, with its duration; nulls without one.
-const voiceClipFields = () => {
-    const clip = voiceClip.value;
-    return {
-        voice_clip: clip
-            ? new File([clip.blob], `voice-clip.${clip.extension}`, {
-                  type: clip.blob.type,
-              })
-            : null,
-        voice_clip_duration: clip ? clip.duration : null,
-    };
-};
+// Starting makes this the active input, which stops any other input that's
+// recording.
+function startRecording() {
+    handleInputFocus();
+    recordVoice();
+}
 
 // Recording couldn't start: say why, as well as showing it.
-watch(voiceError, (reason) => {
-    if (reason) speak(t(`voice.${reason}`));
+watch(recorderErrorText, (reason) => {
+    if (reason) speak(reason);
 });
 
 const FAVORITES_KEY = "message_builder_favorites_v1";
@@ -698,12 +684,13 @@ const registerBuilderFunctions = () => ({
 });
 
 // Only the active input records: another one opening or taking focus
-// stops this one's recording (what's recorded so far stays to preview).
+// stops this one's recording (what's recorded so far stays to preview), or
+// its wait for the microphone.
 const ownInputKey = computed(() =>
     inputKey(isCommentMode.value ? props.messageId : null)
 );
 watch(activeInputKey, (key) => {
-    if (key !== ownInputKey.value && isRecording.value) stopVoice();
+    if (key !== ownInputKey.value) stopVoice();
 });
 
 const handleInputFocus = () => {
@@ -799,23 +786,19 @@ function clearAfterSubmit() {
 }
 
 function postMessage() {
-    if (submitDisabled.value) {
-        return;
-    }
-
     const messageText = preview.value;
     speak(t("message.posting"));
 
     form.message = messageText;
     form.tagged_user_ids = collectTaggedUserIds(messageText);
-    Object.assign(form, voiceClipFields());
+    Object.assign(form, voiceFields.value);
 
     form.post(route("messages.store"), {
         preserveScroll: true,
         forceFormData: Boolean(form.voice_clip),
         onSuccess: () => {
             clearAfterSubmit();
-            discardVoice();
+            clearVoice();
             form.reset();
             emit("messagePosted");
         },
@@ -826,7 +809,7 @@ function postMessage() {
 const commentProcessing = ref(false);
 
 function postComment() {
-    if (!isCommentMode.value || !props.messageId || submitDisabled.value) {
+    if (!props.messageId) {
         return;
     }
 
@@ -835,21 +818,19 @@ function postComment() {
     commentProcessing.value = true;
     commentErrors.value = {};
 
-    const voiceFields = voiceClipFields();
-
     router.post(
         route("messages.comments.store", props.messageId),
         {
             comment: commentText,
             tagged_user_ids: collectTaggedUserIds(commentText),
-            ...voiceFields,
+            ...voiceFields.value,
         },
         {
             preserveScroll: true,
-            forceFormData: Boolean(voiceFields.voice_clip),
+            forceFormData: Boolean(voiceFields.value.voice_clip),
             onSuccess: () => {
                 clearAfterSubmit();
-                discardVoice();
+                clearVoice();
                 emit("commentPosted", props.messageId);
             },
             onError: (errors) => {
@@ -863,6 +844,10 @@ function postComment() {
 }
 
 function submitContent() {
+    if (submitDisabled.value) return;
+    // Record again may still be waiting for the microphone: it mustn't start
+    // once its clip is on its way.
+    stopVoice();
     if (isCommentMode.value) {
         postComment();
         return;
@@ -875,7 +860,7 @@ const submitDisabled = computed(
         form.processing ||
         commentProcessing.value ||
         isRecording.value ||
-        (!preview.value?.trim() && !voiceClip.value)
+        (!preview.value?.trim() && !voiceFields.value.voice_clip)
 );
 
 const submitLabel = computed(() =>
@@ -954,7 +939,7 @@ defineExpose({
                         :title="
                             isRecording ? t('voice.stop') : t('voice.record')
                         "
-                        @click="toggleRecording"
+                        @click="isRecording ? stopVoice() : startRecording()"
                     >
                         <i
                             :class="[
@@ -968,64 +953,31 @@ defineExpose({
             </div>
 
             <!-- Recording: a running clock against the cap. -->
-            <div
+            <RecordingStatus
                 v-if="isRecording"
-                class="mt-2 flex items-center gap-3 rounded-md bg-red-50 px-3 py-2 text-red-800 dark:bg-red-950/40 dark:text-red-200"
-                aria-live="polite"
-            >
-                <span
-                    class="h-3 w-3 shrink-0 rounded-full bg-red-600 animate-pulse"
-                    aria-hidden="true"
-                ></span>
-                <span class="font-semibold">{{ t("voice.recording") }}</span>
-                <span class="ml-auto tabular-nums font-semibold">
-                    {{ formatClock(voiceElapsed) }} /
-                    {{ formatClock(voiceMaxSeconds) }}
-                </span>
-            </div>
+                class="mt-2"
+                :elapsed="voiceElapsed"
+                :max-seconds="voiceMaxSeconds"
+            />
 
             <!-- Recorded: hear it in the timeline's player before posting. -->
-            <div
+            <RecordingPlayback
                 v-else-if="voiceClip"
                 data-test="voice-preview"
-                class="mt-2 flex flex-wrap items-center gap-2 rounded-md bg-blue-50 px-3 py-2 dark:bg-slate-700"
+                class="mt-2 rounded-md bg-blue-50 px-3 py-2 dark:bg-slate-700"
+                :src="voiceClip.url"
+                :seconds="voiceClip.seconds"
+                :record-again-label="t('voice.re_record')"
+                :discard-label="t('voice.discard')"
+                @record-again="startRecording"
+                @discard="clearVoice"
             >
                 <span
                     class="text-sm font-semibold text-gray-700 dark:text-gray-200"
                 >
                     {{ t("voice.preview") }}
                 </span>
-                <VoiceClipPlayer
-                    :src="voiceClip.url"
-                    :duration="voiceClip.duration"
-                />
-                <div class="ml-auto flex gap-2">
-                    <button
-                        type="button"
-                        class="flex h-11 w-11 items-center justify-center rounded-md bg-slate-700 text-white shadow-md hover:bg-slate-600 dark:bg-slate-600 dark:hover:bg-slate-500"
-                        :aria-label="t('voice.re_record')"
-                        :title="t('voice.re_record')"
-                        @click="reRecord"
-                    >
-                        <i
-                            class="ri-restart-line text-xl"
-                            aria-hidden="true"
-                        ></i>
-                    </button>
-                    <button
-                        type="button"
-                        class="flex h-11 w-11 items-center justify-center rounded-md bg-red-600 text-white shadow-md hover:bg-red-700 dark:bg-red-700 dark:hover:bg-red-600"
-                        :aria-label="t('voice.discard')"
-                        :title="t('voice.discard')"
-                        @click="discardVoice"
-                    >
-                        <i
-                            class="ri-delete-bin-line text-xl"
-                            aria-hidden="true"
-                        ></i>
-                    </button>
-                </div>
-            </div>
+            </RecordingPlayback>
             <p
                 v-if="voiceErrorText"
                 role="alert"

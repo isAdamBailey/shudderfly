@@ -1240,4 +1240,5 @@ return [
     'games.world.actions_open_guster' => 'Actions de Guster',
     'whats_new.be_guster' => 'Choisis Guster comme avatar et tu seras Guster dans le monde des jeux ! Il avance en rebondissant, se dandine et pète avec ses propres sons, et tout le monde te voit en Guster.',
     'whats_new.see_everyone' => 'Tes amis ne disparaissent plus quand tu arrives dans le monde des jeux, même s\'ils sont occupés à autre chose.',
+    'whats_new.keep_recording' => 'Quand tu enregistres un message une deuxième fois, le premier reste là jusqu\'à ce que le micro soit vraiment allumé.',
 ];

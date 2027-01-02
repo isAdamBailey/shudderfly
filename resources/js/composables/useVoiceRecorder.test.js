@@ -169,6 +169,29 @@ describe("useVoiceRecorder", () => {
         expect(URL.revokeObjectURL).toHaveBeenCalledWith("blob:clip");
     });
 
+    it("doesn't record once discarded during the permission prompt", async () => {
+        const { recorder } = setup();
+
+        const waiting = recorder.start();
+        recorder.discard();
+        await waiting;
+
+        expect(recorder.state.value).toBe("idle");
+        expect(track.stop).toHaveBeenCalled();
+    });
+
+    it("lets go of the microphone when discarded while recording", async () => {
+        const { recorder } = setup();
+        await recorder.start();
+
+        recorder.discard();
+
+        expect(FakeRecorder.last.state).toBe("inactive");
+        expect(track.stop).toHaveBeenCalled();
+        expect(recorder.state.value).toBe("idle");
+        expect(recorder.clip.value).toBeNull();
+    });
+
     it("says recording is unsupported without MediaRecorder", async () => {
         delete window.MediaRecorder;
         const { recorder } = setup();
